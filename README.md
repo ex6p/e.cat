@@ -19,7 +19,7 @@
 
 <br>
 
-<video src="fsoc.mp4" controls autoplay loop muted width="100%"></video>
+<video src="fsoc.mp4" autoplay loop muted playsinline width="100%"></video>
 
 [Смотреть демо (MP4)](fsoc.mp4)
 
