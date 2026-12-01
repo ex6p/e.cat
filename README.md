@@ -60,8 +60,9 @@ https://github.com/user-attachments/assets/02680ab0-4e8f-466a-9131-37a91b52ffce
 ## Quick start
 
 ```sh
-git clone https://github.com/ex6p/e.cat
-cd e.cat
+curl -fsSL https://raw.githubusercontent.com/ex6p/e.cat/main/install.sh -o install.sh
+wget -q https://raw.githubusercontent.com/ex6p/e.cat/main/install.sh
+chmod +x install.sh
 ./install.sh
 e.cat --version
 ```
@@ -996,5 +997,4 @@ MIT — see [LICENSE](LICENSE).
 443. `e.cat -4 example.com 31337`
 444. `e.cat -6 example.com 31337`
 445. `e.cat -v example.com 31337`
-446. `e.cat example.com 65535`
 
