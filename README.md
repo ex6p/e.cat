@@ -24,10 +24,6 @@
 <br>
 
 
-
-https://github.com/user-attachments/assets/8813e933-d30a-4a2d-a8df-0b12cd9e5ad9
-
-
 <br>
 
 **PTY by default. Listener keeps the port open. Multiple clients.**
