@@ -5,8 +5,7 @@
 ### Native netcat/ncat alternative in one Go binary.
 
 <p>
-
-<img src="fsoc.mp4" width="100%">
+[demo](fsoc.mp4)
 
 
   <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.21%2B-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go"></a>
