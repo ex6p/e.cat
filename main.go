@@ -8,7 +8,7 @@ import (
 	"strconv"
 )
 
-const version = "0.1.0"
+const version = "0.1.1"
 
 var exitCode int
 
@@ -30,13 +30,14 @@ func usage() {
   e.cat -L <host:port> -l -p <p>   TCP port forwarder
   e.cat --broker -l -p <p>         chat relay between clients
   e.cat --tty -l -p <p>            auto-stabilize incoming shell
+  e.cat --up                         update from GitHub repository
 
 flags:
   -l -p <port> -u -U -z -w <sec> -v -n -k -s <src>
   -4 -6 -N -q -i <file> -o <file> -e <cmd> -c <cmd> -L <host:port>
   --broker --chat --tty --pty --no-pty --shell PATH
   --json --open-only --min-rate N --max-rate N
-  --help --version
+  --up --help --version
 clusters: -lvnp4444, -zv host 80 (flags before/after positionals)`)
 }
 
@@ -77,6 +78,7 @@ func main() {
 	maxRate := fs.Int("max-rate", 0, "maximum scan rate (ports/sec)")
 	help := fs.Bool("help", false, "show help")
 	showVer := fs.Bool("version", false, "show version")
+	up := fs.Bool("up", false, "update from GitHub repository")
 	if err := fs.Parse(expanded); err != nil {
 		setExit(2)
 		return
@@ -87,6 +89,10 @@ func main() {
 	}
 	if *showVer {
 		fmt.Printf("e.cat %s\n", version)
+		return
+	}
+	if *up {
+		runUpdate()
 		return
 	}
 	_ = n

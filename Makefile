@@ -1,11 +1,12 @@
 BINARY := e.cat
+COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null)
 
 .PHONY: all build clean install
 
 all: build
 
 build:
-	go build -trimpath -ldflags="-s -w" -o $(BINARY) .
+	go build -trimpath -ldflags="-s -w -X main.commit=$(COMMIT)" -o $(BINARY) .
 
 clean:
 	rm -f $(BINARY)

@@ -1,0 +1,193 @@
+package main
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+var commit = "unknown"
+
+type commitInfo struct {
+	SHA string `json:"sha"`
+}
+
+func httpClient() *http.Client {
+	return &http.Client{Timeout: 30 * time.Second}
+}
+
+func fetch(url string) ([]byte, error) {
+	resp, err := httpClient().Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("HTTP %s", resp.Status)
+	}
+	return io.ReadAll(resp.Body)
+}
+
+func latestCommit() (string, error) {
+	data, err := fetch("https://api.github.com/repos/ex6p/e.cat/commits/main")
+	if err != nil {
+		return "", err
+	}
+	var info commitInfo
+	if err := json.Unmarshal(data, &info); err != nil {
+		return "", err
+	}
+	if info.SHA == "" {
+		return "", fmt.Errorf("empty commit")
+	}
+	return info.SHA, nil
+}
+
+func extractTarGz(data []byte, dir string) error {
+	gz, err := gzip.NewReader(strings.NewReader(string(data)))
+	if err != nil {
+		return err
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		name := filepath.Join(dir, h.Name)
+		if !strings.HasPrefix(name, filepath.Clean(dir)+string(os.PathSeparator)) {
+			return fmt.Errorf("bad path: %s", h.Name)
+		}
+		switch h.Typeflag {
+		case tar.TypeDir:
+			if err := os.MkdirAll(name, 0755); err != nil {
+				return err
+			}
+		case tar.TypeReg:
+			if err := os.MkdirAll(filepath.Dir(name), 0755); err != nil {
+				return err
+			}
+			f, err := os.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, os.FileMode(h.Mode))
+			if err != nil {
+				return err
+			}
+			if _, err := io.Copy(f, tr); err != nil {
+				f.Close()
+				return err
+			}
+			f.Close()
+		}
+	}
+}
+
+func findRoot(dir string) string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return dir
+	}
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), "e.cat-") {
+			return filepath.Join(dir, e.Name())
+		}
+	}
+	return dir
+}
+
+func runUpdate() {
+	info("current: e.cat %s commit %s", version, commit)
+	sha, err := latestCommit()
+	if err != nil {
+		warn("update check failed: %v", err)
+		setExit(1)
+		return
+	}
+	if commit == sha {
+		info("already up to date: %s", sha)
+		return
+	}
+	info("update available: %s -> %s", commit, sha)
+
+	exe, err := os.Executable()
+	if err != nil {
+		warn("cannot find executable: %v", err)
+		setExit(1)
+		return
+	}
+	exe, _ = filepath.EvalSymlinks(exe)
+	dir := filepath.Dir(exe)
+
+	tmp, err := os.CreateTemp(dir, ".e.cat-update-*")
+	if err != nil {
+		warn("cannot write to %s: %v", dir, err)
+		setExit(1)
+		return
+	}
+	tmpName := tmp.Name()
+	tmp.Close()
+	os.Remove(tmpName)
+
+	src, err := os.MkdirTemp("", "ecat-src-")
+	if err != nil {
+		warn("temp dir: %v", err)
+		setExit(1)
+		return
+	}
+	defer os.RemoveAll(src)
+
+	info("downloading source")
+	data, err := fetch("https://github.com/ex6p/e.cat/archive/refs/heads/main.tar.gz")
+	if err != nil {
+		warn("download: %v", err)
+		setExit(1)
+		return
+	}
+	if err := extractTarGz(data, src); err != nil {
+		warn("extract: %v", err)
+		setExit(1)
+		return
+	}
+	root := findRoot(src)
+
+	if _, err := exec.LookPath("go"); err != nil {
+		warn("Go is required to build the update")
+		setExit(1)
+		return
+	}
+
+	info("building update")
+	cmd := exec.Command("go", "build", "-trimpath", "-ldflags", "-s -w -X main.commit="+sha, "-o", tmpName, ".")
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		warn("build failed: %v\n%s", err, out)
+		os.Remove(tmpName)
+		setExit(1)
+		return
+	}
+	if err := os.Chmod(tmpName, 0755); err != nil {
+		warn("chmod: %v", err)
+		os.Remove(tmpName)
+		setExit(1)
+		return
+	}
+	if err := os.Rename(tmpName, exe); err != nil {
+		warn("replace: %v", err)
+		os.Remove(tmpName)
+		setExit(1)
+		return
+	}
+	info("updated to %s", sha)
+}
