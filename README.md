@@ -19,9 +19,10 @@
 
 <br>
 
-<video src="fsoc.mp4" autoplay loop muted playsinline width="100%"></video>
 
-https://github.com/ex6p/e.cat/blob/main/fsoc.mp4
+https://github.com/user-attachments/assets/02680ab0-4e8f-466a-9131-37a91b52ffce
+
+
 
 <br>
 
