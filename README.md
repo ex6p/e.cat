@@ -134,4 +134,4 @@ sudo install -Dm755 e.cat /usr/local/bin/e.cat
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). 
