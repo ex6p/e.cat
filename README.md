@@ -21,7 +21,7 @@
 
 <video src="fsoc.mp4" autoplay loop muted playsinline width="100%"></video>
 
-[Смотреть демо (MP4)](fsoc.mp4)
+https://github.com/ex6p/e.cat/blob/main/fsoc.mp4
 
 <br>
 
