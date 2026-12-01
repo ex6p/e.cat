@@ -5,6 +5,10 @@
 ### Native netcat/ncat alternative in one Go binary.
 
 <p>
+
+https://github.com/user-attachments/assets/b5728c43-e554-4422-a91e-82597f9c5135
+
+
   <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.21%2B-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go"></a>
   <a href="https://www.kernel.org"><img src="https://img.shields.io/badge/Linux-PTY-2f9e44?style=for-the-badge&logo=linux&logoColor=white" alt="Linux"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/MIT-a7c080?style=for-the-badge" alt="MIT"></a>
@@ -19,7 +23,10 @@
 
 <br>
 
-<img src="kruto.gif" width="100%" alt="e.cat demo">
+
+
+https://github.com/user-attachments/assets/8813e933-d30a-4a2d-a8df-0b12cd9e5ad9
+
 
 <br>
 
