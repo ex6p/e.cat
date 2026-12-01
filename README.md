@@ -557,12 +557,12 @@ e.cat is a power tool. It can expose shells and transfer files. Use it only on n
 e.cat --up
 ```
 
-`--up` checks the latest commit in the GitHub repository, compares it with the commit embedded in the current binary, downloads the latest source, builds a new binary and replaces the running executable. Temporary source and build files are removed after the update.
+`--up` checks the latest commit in the GitHub repository, compares it with the commit embedded in the current binary, downloads the latest source, builds a new binary and replaces the running executable and also updates the system `e.cat` in `/usr/local/bin`, `~/.local/bin` and `PATH` when present. Temporary source and build files are removed after the update.
 
 Requirements:
 
 - Go 1.21+ must be installed.
-- The current user must have write access to the directory containing `e.cat`.
+- The current user must have write access to the executable and system binary directories.
 
 Example:
 

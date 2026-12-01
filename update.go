@@ -105,6 +105,34 @@ func findRoot(dir string) string {
 	return dir
 }
 
+func installBinary(src, dst string) error {
+	dir := filepath.Dir(dst)
+	tmp, err := os.CreateTemp(dir, ".e.cat-update-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	in, err := os.Open(src)
+	if err != nil {
+		tmp.Close()
+		return err
+	}
+	defer in.Close()
+	if _, err := io.Copy(tmp, in); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0755); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, dst)
+}
+
 func runUpdate() {
 	info("current: e.cat %s commit %s", version, commit)
 	sha, err := latestCommit()
@@ -183,11 +211,44 @@ func runUpdate() {
 		setExit(1)
 		return
 	}
-	if err := os.Rename(tmpName, exe); err != nil {
-		warn("replace: %v", err)
-		os.Remove(tmpName)
+
+	targets := []string{exe}
+	seen := map[string]bool{exe: true}
+	addTarget := func(p string) {
+		if p == "" {
+			return
+		}
+		if abs, err := filepath.Abs(p); err == nil {
+			p = abs
+		}
+		if seen[p] {
+			return
+		}
+		if _, err := os.Stat(p); err == nil {
+			seen[p] = true
+			targets = append(targets, p)
+		}
+	}
+	addTarget("/usr/local/bin/e.cat")
+	if home := os.Getenv("HOME"); home != "" {
+		addTarget(filepath.Join(home, ".local/bin/e.cat"))
+	}
+	if p, err := exec.LookPath("e.cat"); err == nil {
+		addTarget(p)
+	}
+
+	failed := false
+	for _, target := range targets {
+		if err := installBinary(tmpName, target); err != nil {
+			warn("update %s: %v", target, err)
+			failed = true
+			continue
+		}
+		info("updated: %s", target)
+	}
+	os.Remove(tmpName)
+	if failed {
 		setExit(1)
-		return
 	}
 	info("updated to %s", sha)
 }
