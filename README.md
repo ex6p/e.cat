@@ -6,7 +6,7 @@
 
 <p>
 
-https://github.com/user-attachments/assets/b5728c43-e554-4422-a91e-82597f9c5135
+<img src="fsoc.mp4" width="100%">
 
 
   <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.21%2B-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go"></a>
