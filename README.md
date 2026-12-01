@@ -5,9 +5,6 @@
 ### Native netcat/ncat alternative in one Go binary.
 
 <p>
-[demo](fsoc.mp4)
-
-
   <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.21%2B-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go"></a>
   <a href="https://www.kernel.org"><img src="https://img.shields.io/badge/Linux-PTY-2f9e44?style=for-the-badge&logo=linux&logoColor=white" alt="Linux"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/MIT-a7c080?style=for-the-badge" alt="MIT"></a>
@@ -22,6 +19,7 @@
 
 <br>
 
+[Смотреть демо (MP4)](fsoc.mp4)
 
 <br>
 
