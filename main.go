@@ -42,6 +42,7 @@ clusters: -lvnp4444, -zv host 80 (flags before/after positionals)`)
 }
 
 func main() {
+	printLogo()
 	args := extractRedirects(os.Args[1:])
 	expanded := reorderArgs(expandShortFlags(args))
 
