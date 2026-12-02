@@ -316,6 +316,8 @@ While attached to a session, press `Ctrl+[` to open the e.cat interactive termin
 
 - `upload <local> [remote]` sends a local file to the remote side (default remote path `/tmp/<name>`).
 - `download <remote> [local]` fetches a remote file to your local machine (default local name = remote basename).
+
+Both show a live progress indicator (percent for `upload`, bytes received for `download`).
 - `inject` sends the local e.cat binary to the remote side as base64 and assembles it in RAM under `/dev/shm` (tmpfs, no disk write), so e.cat is available on both ends for `upload`/`download`.
 
 Transfers run over the existing session using base64 with start/end markers, so they work through `-X` encryption and `--web` masking too.

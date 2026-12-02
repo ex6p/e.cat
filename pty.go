@@ -201,8 +201,9 @@ func randToken() string {
 }
 
 // waitMarker waits until token appears in the remote output and returns all
-// accumulated normalized output seen so far.
-func waitMarker(s *netShell, conn net.Conn, token string, timeout time.Duration) (string, bool) {
+// accumulated normalized output seen so far. onProgress, if non-nil, is called
+// with the number of accumulated bytes as they arrive.
+func waitMarker(s *netShell, conn net.Conn, token string, timeout time.Duration, onProgress func(int)) (string, bool) {
 	deadline := time.Now().Add(timeout)
 	needle := "\n" + token + "\n"
 	if s == nil {
@@ -213,6 +214,9 @@ func waitMarker(s *netShell, conn net.Conn, token string, timeout time.Duration)
 			n, err := conn.Read(buf)
 			if n > 0 {
 				acc = append(acc, buf[:n]...)
+				if onProgress != nil {
+					onProgress(len(acc))
+				}
 				if strings.Contains(normalize(acc), needle) {
 					return normalize(acc), true
 				}
@@ -228,6 +232,9 @@ func waitMarker(s *netShell, conn net.Conn, token string, timeout time.Duration)
 	}
 	for time.Now().Before(deadline) {
 		txt := normalize([]byte(s.buf.String()))
+		if onProgress != nil {
+			onProgress(len(txt))
+		}
 		if strings.Contains(txt, needle) {
 			return txt, true
 		}
@@ -235,6 +242,33 @@ func waitMarker(s *netShell, conn net.Conn, token string, timeout time.Duration)
 	}
 	txt := normalize([]byte(s.buf.String()))
 	return txt, strings.Contains(txt, needle)
+}
+
+func human(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%dB", n)
+	}
+	div, exp := int64(unit), 0
+	for m := n / unit; m >= unit; m /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f%cB", float64(n)/float64(div), "KMGTPE"[exp])
+}
+
+func printProgress(off, total int64, label string) {
+	if total <= 0 {
+		return
+	}
+	pct := int(off * 100 / total)
+	if pct < 0 {
+		pct = 0
+	}
+	if pct > 100 {
+		pct = 100
+	}
+	fmt.Printf("\r%s: %d%% (%s/%s)", label, pct, human(off), human(total))
 }
 
 func interactiveInject(s *netShell, conn net.Conn, execMode bool) {
@@ -275,7 +309,7 @@ func interactiveInject(s *netShell, conn net.Conn, execMode bool) {
 		remoteWrite(s, conn, "base64 -d "+remote+".b64 > "+remote+
 			" && chmod +x "+remote+" && rm -f "+remote+".b64 && echo "+done+"\n")
 	}()
-	if _, ok := waitMarker(s, conn, done, 120*time.Second); ok {
+	if _, ok := waitMarker(s, conn, done, 120*time.Second, nil); ok {
 		info("inject: e.cat loaded into RAM at %s", remote)
 	} else {
 		warn("inject: timed out waiting for remote")
@@ -308,17 +342,25 @@ func interactiveUpload(s *netShell, conn net.Conn, execMode bool, args []string)
 	go func() {
 		remoteWrite(s, conn, "base64 -d > '"+remote+"'\n")
 		const line = 120
+		total := int64(len(data))
+		var sent int64
 		for i := 0; i < len(b64); i += line {
 			end := i + line
 			if end > len(b64) {
 				end = len(b64)
 			}
 			remoteWrite(s, conn, b64[i:end]+"\n")
+			sent = int64(end) * 3 / 4
+			if sent > total {
+				sent = total
+			}
+			printProgress(sent, total, "upload")
 		}
+		fmt.Println()
 		remoteWrite(s, conn, "\x04\n")
 		remoteWrite(s, conn, "echo "+done+"\n")
 	}()
-	if _, ok := waitMarker(s, conn, done, 120*time.Second); ok {
+	if _, ok := waitMarker(s, conn, done, 120*time.Second, nil); ok {
 		info("upload: %s -> %s (%d bytes)", local, remote, len(data))
 	} else {
 		warn("upload: timed out waiting for remote")
@@ -347,7 +389,11 @@ func interactiveDownload(s *netShell, conn net.Conn, execMode bool, args []strin
 		errp("download: %v", err)
 		return
 	}
-	txt, ok := waitMarker(s, conn, end, 120*time.Second)
+	prog := func(n int) {
+		fmt.Printf("\rdownload: %s received", human(int64(n)*3/4))
+	}
+	txt, ok := waitMarker(s, conn, end, 120*time.Second, prog)
+	fmt.Println()
 	if !ok {
 		warn("download: timed out waiting for remote")
 		return
