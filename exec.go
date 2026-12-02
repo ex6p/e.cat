@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"time"
 )
 
 var shellNames = []string{
@@ -116,4 +117,16 @@ func ttyBootstrap() string {
 		"ruby -e \"require 'pty'; PTY.spawn('/bin/bash') { |r,w,pid| STDOUT.write(r.read) }\" 2>/dev/null || " +
 		"perl -e 'use IO::Pty; my $p=IO::Pty->new; my $pid=fork; if($pid==0){$p->login_tty; exec @ARGV;} $p->read(1);' /bin/bash 2>/dev/null || " +
 		"script -qc /bin/bash /dev/null 2>/dev/null || /bin/bash\n"
+}
+
+// sendBootstrap sends the pty-upgrade one-liner, then re-applies the real
+// terminal size once the new pty is up (the initial stty runs in the old
+// pty-less shell and is a no-op there).
+func sendBootstrap(conn net.Conn) {
+	conn.Write([]byte(ttyBootstrap()))
+	rows, cols := termSize()
+	go func() {
+		time.Sleep(400 * time.Millisecond)
+		conn.Write([]byte("stty rows " + strconv.Itoa(rows) + " cols " + strconv.Itoa(cols) + "\r"))
+	}()
 }

@@ -74,7 +74,7 @@ func tcpAcceptLoop(ln net.Listener, eCmd, cCmd string, tty, ptyFlg bool, shellPa
 			go runExec(conn, eCmd, cCmd, ptyFlg, shellPath)
 		}
 		if !execMode || tty {
-			conn.Write([]byte(ttyBootstrap()))
+			sendBootstrap(conn)
 		}
 		var of *os.File
 		if oFile != "" {

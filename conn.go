@@ -93,7 +93,7 @@ func addShell(conn net.Conn, listenID int, execMode bool, tty, broker bool, iFil
 	info("shell sh%d from %s (detach: Ctrl+C)", id, s.remote)
 
 	if tty {
-		conn.Write([]byte(ttyBootstrap()))
+		sendBootstrap(conn)
 	}
 	if iFile != "" {
 		if f, ferr := os.Open(iFile); ferr == nil {

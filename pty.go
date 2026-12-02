@@ -99,10 +99,7 @@ func attachConn(conn net.Conn, shellID int, execMode bool, outFile *os.File) {
 			conn.SetReadDeadline(time.Now().Add(20 * time.Millisecond))
 			n, rerr := conn.Read(buf)
 			if n > 0 {
-				os.Stdout.Write(buf[:n])
-				if outFile != nil {
-					outFile.Write(buf[:n])
-				}
+				writeNorm(buf[:n], outFile)
 			} else if rerr != nil {
 				if ne, ok := rerr.(net.Error); ok && ne.Timeout() {
 					// idle: loop back to poll stdin
@@ -134,6 +131,23 @@ func attachConn(conn net.Conn, shellID int, execMode bool, outFile *os.File) {
 }
 
 const interactiveKey = 0x1d
+
+// writeNorm writes p to stdout converting bare \n to \r\n so a raw terminal
+// does not staircase, and mirrors the raw bytes to outFile.
+func writeNorm(p []byte, outFile *os.File) {
+	out := make([]byte, 0, len(p)+8)
+	for i := 0; i < len(p); i++ {
+		c := p[i]
+		if c == '\n' && (i == 0 || p[i-1] != '\r') {
+			out = append(out, '\r')
+		}
+		out = append(out, c)
+	}
+	os.Stdout.Write(out)
+	if outFile != nil {
+		outFile.Write(p)
+	}
+}
 
 func restoreRaw() {
 	set := exec.Command("stty", "raw", "-echo", "-ixon")
