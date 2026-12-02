@@ -135,7 +135,7 @@ func attachConn(conn net.Conn, shellID int, execMode bool, outFile *os.File) {
 	}
 }
 
-const interactiveKey = 0x1b
+const interactiveKey = 0x1d
 
 func restoreRaw() {
 	set := exec.Command("stty", "raw", "-echo", "-ixon")
@@ -151,7 +151,7 @@ func interactivePrompt(s *netShell, conn net.Conn, execMode bool) {
 	signal.Ignore(os.Interrupt)
 	defer signal.Reset(os.Interrupt)
 
-	fmt.Printf("%s--- e.cat interactive (Ctrl+[ to resume session) ---%s\r\n", cDim, cReset)
+	fmt.Printf("%s--- e.cat interactive (Ctrl+] to resume session) ---%s\r\n", cDim, cReset)
 	r := bufio.NewReader(os.Stdin)
 	for {
 		fmt.Printf("%se.cat>%s ", cCyan, cReset)
