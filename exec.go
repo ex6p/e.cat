@@ -74,7 +74,6 @@ func ptyCmd(shell string) *exec.Cmd {
 }
 
 func runExec(conn net.Conn, eCmd, cCmd string, ptyFlg bool, shellPath string) {
-	var cmd *exec.Cmd
 	if ptyFlg {
 		shell := firstShell(shellPath)
 		if cCmd != "" {
@@ -82,8 +81,16 @@ func runExec(conn net.Conn, eCmd, cCmd string, ptyFlg bool, shellPath string) {
 		} else if eCmd != "" {
 			shell = eCmd
 		}
-		cmd = ptyCmd(shell)
-	} else if cCmd != "" {
+		runExecPTY(conn, shell)
+		return
+	}
+	runExecPlain(conn, eCmd, cCmd)
+}
+
+// runExecPlain runs the command with its stdio wired directly to conn (no PTY).
+func runExecPlain(conn net.Conn, eCmd, cCmd string) {
+	var cmd *exec.Cmd
+	if cCmd != "" {
 		cmd = exec.Command("/bin/sh", "-c", cCmd)
 	} else {
 		parts := parseCmd(eCmd)
