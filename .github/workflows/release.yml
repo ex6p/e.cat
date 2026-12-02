@@ -28,9 +28,6 @@ jobs:
             goarch: riscv64
           - goos: linux
             goarch: loong64
-          - goos: windows
-            goarch: amd64
-            ext: .exe
           - goos: darwin
             goarch: amd64
           - goos: darwin
