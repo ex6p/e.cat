@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net"
+	"os"
 	"strconv"
 	"time"
 )
@@ -46,13 +47,13 @@ func startListener(host string, port int, network string, verbose bool, eCmd, cC
 		return
 	}
 	if verbose {
-		info("e.cat: listening %s %s (multi-accept)", network, addr)
+		info("e.cat: listening %s %s", network, addr)
 	}
 	logLine("$ e.cat -l %d", port)
-	tcpAcceptLoop(ln, eCmd, cCmd, tty, ptyFlg, shellPath, broker, iFile, oFile, quit, password, web)
+	tcpAcceptLoop(ln, eCmd, cCmd, tty, ptyFlg, shellPath, iFile, oFile, quit, password, web)
 }
 
-func tcpAcceptLoop(ln net.Listener, eCmd, cCmd string, tty, ptyFlg bool, shellPath string, broker bool, iFile, oFile string, quit bool, password string, web bool) {
+func tcpAcceptLoop(ln net.Listener, eCmd, cCmd string, tty, ptyFlg bool, shellPath string, iFile, oFile string, quit bool, password string, web bool) {
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -68,12 +69,22 @@ func tcpAcceptLoop(ln net.Listener, eCmd, cCmd string, tty, ptyFlg bool, shellPa
 			conn = wc
 		}
 		execMode := eCmd != "" || cCmd != "" || ptyFlg
-		addShell(conn, 1, execMode, tty, broker, iFile, oFile)
 		if execMode {
 			go runExec(conn, eCmd, cCmd, ptyFlg, shellPath)
 		}
+		if tty {
+			conn.Write([]byte(ttyBootstrap()))
+		}
+		var of *os.File
+		if oFile != "" {
+			of, _ = os.Create(oFile)
+		}
+		attachConn(conn, 0, execMode, of)
+		if of != nil {
+			of.Close()
+		}
+		conn.Close()
 		if quit {
-			conn.Close()
 			return
 		}
 	}
