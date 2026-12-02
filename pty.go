@@ -162,7 +162,7 @@ func interactivePrompt(s *netShell, conn net.Conn, execMode bool) {
 	defer signal.Reset(os.Interrupt)
 
 	fmt.Printf("\r\n%s── e.cat interactive  (Ctrl+] resumes session) ──%s\r\n", cCyan, cReset)
-	fmt.Printf("%scommands: inject | upload <local> [remote] | download <remote> [local] | help | exit%s\r\n", cDim, cReset)
+	fmt.Printf("%scommands: !<cmd> | inject | upload <local> [remote] | download <remote> [local] | help | exit%s\r\n", cDim, cReset)
 	fd := int(os.Stdin.Fd())
 	for {
 		fmt.Printf("%se.cat>%s ", cCyan, cReset)
@@ -170,6 +170,10 @@ func interactivePrompt(s *netShell, conn net.Conn, execMode bool) {
 		if resume {
 			fmt.Printf("\r\n")
 			return
+		}
+		if strings.HasPrefix(strings.TrimSpace(line), "!") {
+			runLocal(strings.TrimSpace(line)[1:])
+			continue
 		}
 		parts := parseCmd(strings.TrimSpace(line))
 		if len(parts) == 0 {
@@ -181,6 +185,7 @@ func interactivePrompt(s *netShell, conn net.Conn, execMode bool) {
 			return
 		case "help":
 			fmt.Printf("%scommands:%s\n", cBold, cReset)
+			fmt.Printf("  !<cmd>                       run a system command on YOUR machine\n")
 			fmt.Printf("  inject                       load e.cat into remote RAM (/dev/shm)\n")
 			fmt.Printf("  upload <local> [remote]      send local file -> remote (default /tmp/<name>)\n")
 			fmt.Printf("  download <remote> [local]    fetch remote file -> local (default ./<name>)\n")
@@ -195,6 +200,24 @@ func interactivePrompt(s *netShell, conn net.Conn, execMode bool) {
 			warn("unknown command: %s (try: help)", parts[0])
 		}
 	}
+}
+
+// runLocal executes a command on the local machine with a cooked terminal so
+// interactive programs behave, then restores raw mode for the prompt.
+func runLocal(cmd string) {
+	cmd = strings.TrimSpace(cmd)
+	if cmd == "" {
+		return
+	}
+	cooked := exec.Command("stty", "sane")
+	cooked.Stdin = os.Stdin
+	cooked.Run()
+	c := exec.Command("sh", "-c", cmd)
+	c.Stdin = os.Stdin
+	c.Stdout = os.Stdout
+	c.Stderr = os.Stdout
+	c.Run()
+	restoreRaw()
 }
 
 // readCmdLine reads one line from fd in raw mode with manual echo. It returns
