@@ -58,6 +58,14 @@ func openPTY() (*os.File, *os.File, error) {
 	return m, s, nil
 }
 
+func termSize() (int, int) {
+	var ws winsize
+	if err := ioctlPtr(os.Stdin.Fd(), tiocgwinsz, unsafe.Pointer(&ws)); err == nil && ws.Col > 0 && ws.Row > 0 {
+		return int(ws.Row), int(ws.Col)
+	}
+	return 24, 80
+}
+
 // runExecPTY spawns shell inside a real PTY and bridges it to conn.
 func runExecPTY(conn net.Conn, shell string) {
 	m, s, err := openPTY()

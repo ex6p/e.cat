@@ -67,9 +67,7 @@ func attachConn(conn net.Conn, shellID int, execMode bool, outFile *os.File) {
 		shown = len(str)
 	}
 	if s != nil {
-		fmt.Printf("%sattached sh%d; detach Ctrl+C%s\r\n", cDim, s.id, cReset)
-	} else {
-		fmt.Printf("%sconnected; detach Ctrl+C%s\r\n", cDim, cReset)
+		fmt.Printf("\r\n%sattached sh%d; detach Ctrl+C%s\r\n", cDim, s.id, cReset)
 	}
 	emit()
 
@@ -151,7 +149,8 @@ func interactivePrompt(s *netShell, conn net.Conn, execMode bool) {
 	signal.Ignore(os.Interrupt)
 	defer signal.Reset(os.Interrupt)
 
-	fmt.Printf("%s--- e.cat interactive (Ctrl+] to resume session) ---%s\r\n", cDim, cReset)
+	fmt.Printf("\r\n%s── e.cat interactive  (Ctrl+] to resume session) ──%s\r\n", cCyan, cReset)
+	fmt.Printf("%scommands: inject | upload <local> [remote] | download <remote> [local] | help | exit%s\r\n", cDim, cReset)
 	r := bufio.NewReader(os.Stdin)
 	for {
 		fmt.Printf("%se.cat>%s ", cCyan, cReset)
@@ -168,7 +167,11 @@ func interactivePrompt(s *netShell, conn net.Conn, execMode bool) {
 			fmt.Println()
 			return
 		case "help":
-			fmt.Println("commands: inject | upload <local> [remote] | download <remote> [local] | exit")
+			fmt.Printf("%scommands:%s\n", cBold, cReset)
+			fmt.Printf("  inject                       load e.cat into remote RAM (/dev/shm)\n")
+			fmt.Printf("  upload <local> [remote]      send local file -> remote (default /tmp/<name>)\n")
+			fmt.Printf("  download <remote> [local]    fetch remote file -> local (default ./<name>)\n")
+			fmt.Printf("  exit                         back to shell (Ctrl+] also resumes)\n")
 		case "inject":
 			interactiveInject(s, conn, execMode)
 		case "upload":

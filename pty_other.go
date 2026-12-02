@@ -6,6 +6,8 @@ import (
 	"net"
 )
 
+func termSize() (int, int) { return 24, 80 }
+
 // runExecPTY is a portable fallback that uses script/python/... helpers.
 func runExecPTY(conn net.Conn, shell string) {
 	cmd := ptyCmd(shell)

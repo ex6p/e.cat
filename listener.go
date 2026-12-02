@@ -69,6 +69,7 @@ func tcpAcceptLoop(ln net.Listener, eCmd, cCmd string, tty, ptyFlg bool, shellPa
 			conn = wc
 		}
 		execMode := eCmd != "" || cCmd != ""
+		fmt.Printf("\r\n%sconnected; detach Ctrl+C%s\r\n", cDim, cReset)
 		if execMode {
 			go runExec(conn, eCmd, cCmd, ptyFlg, shellPath)
 		}

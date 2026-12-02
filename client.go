@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -75,5 +76,6 @@ func runClient(network, host string, port int, timeout time.Duration, verbose bo
 			errp("e.cat: -o: %v", ferr)
 		}
 	}
+	fmt.Printf("\r\n%sconnected; detach Ctrl+C%s\r\n", cDim, cReset)
 	attachConn(conn, 0, false, of)
 }

@@ -4,6 +4,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"strconv"
 )
 
 var shellNames = []string{
@@ -108,7 +109,8 @@ func runExecPlain(conn net.Conn, eCmd, cCmd string) {
 }
 
 func ttyBootstrap() string {
-	return "export TERM=xterm; stty rows 24 cols 80 2>/dev/null; " +
+	rows, cols := termSize()
+	return "export TERM=xterm; stty rows " + strconv.Itoa(rows) + " cols " + strconv.Itoa(cols) + " 2>/dev/null; " +
 		"python3 -c 'import pty;pty.spawn(\"/bin/bash\")' 2>/dev/null || " +
 		"python -c 'import pty;pty.spawn(\"/bin/bash\")' 2>/dev/null || " +
 		"ruby -e \"require 'pty'; PTY.spawn('/bin/bash') { |r,w,pid| STDOUT.write(r.read) }\" 2>/dev/null || " +
