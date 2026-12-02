@@ -23,6 +23,10 @@
 
 </div>
 
+## Demo
+
+https://github.com/user-attachments/assets/bdcb088c-ddc0-4c5c-924d-75199fcdf1d5
+
 ---
 
 ## Contents
@@ -450,8 +454,4 @@ MIT — see [LICENSE](LICENSE).
 
 ---
 
-## Demo
 
-<video src="fsoc.mp4" controls muted></video>
-
-[fsoc.mp4](fsoc.mp4)
