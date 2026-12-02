@@ -116,7 +116,10 @@ func ttyBootstrap() string {
 		"python -c 'import pty;pty.spawn(\"/bin/bash\")' 2>/dev/null || " +
 		"ruby -e \"require 'pty'; PTY.spawn('/bin/bash') { |r,w,pid| STDOUT.write(r.read) }\" 2>/dev/null || " +
 		"perl -e 'use IO::Pty; my $p=IO::Pty->new; my $pid=fork; if($pid==0){$p->login_tty; exec @ARGV;} $p->read(1);' /bin/bash 2>/dev/null || " +
-		"script -qc /bin/bash /dev/null 2>/dev/null || /bin/bash\n"
+		"unbuffer /bin/bash 2>/dev/null || " +
+		"script -qc /bin/bash /dev/null 2>/dev/null || " +
+		"busybox script -qc /bin/bash /dev/null 2>/dev/null || " +
+		"/bin/bash 2>/dev/null || /bin/sh\n"
 }
 
 // sendBootstrap sends the pty-upgrade one-liner, then re-applies the real
