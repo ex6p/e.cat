@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
 	"syscall"
 	"time"
@@ -64,9 +65,9 @@ func attachConn(conn net.Conn, shellID int, execMode bool, outFile *os.File) {
 		shown = len(str)
 	}
 	if s != nil {
-		fmt.Printf("%s(attached sh%d; detach: Ctrl+G)%s\r\n", cDim, s.id, cReset)
+		fmt.Printf("%s(attached sh%d; detach: Ctrl+C)%s\r\n", cDim, s.id, cReset)
 	} else {
-		fmt.Printf("%s(connected; detach: Ctrl+G)%s\r\n", cDim, cReset)
+		fmt.Printf("%s(connected; detach: Ctrl+C)%s\r\n", cDim, cReset)
 	}
 	emit()
 
@@ -138,6 +139,8 @@ func interactivePrompt(s *netShell) {
 	cooked.Stdin = os.Stdin
 	cooked.Run()
 	syscall.SetNonblock(int(os.Stdin.Fd()), false)
+	signal.Ignore(os.Interrupt)
+	defer signal.Reset(os.Interrupt)
 
 	fmt.Printf("%s--- e.cat interactive (Ctrl+[ to resume session) ---%s\r\n", cDim, cReset)
 	r := bufio.NewReader(os.Stdin)

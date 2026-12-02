@@ -312,7 +312,7 @@ If no PTY helper exists, e.cat still starts the selected shell without a PTY.
 
 ### Interactive mode
 
-While attached to a session, press `Ctrl+[` to open the e.cat interactive terminal. It currently provides `upload` and `download` (logic to be added later), plus `help` and `exit`. Press `exit` or `Enter` on an empty line to return to the session. `Ctrl+G` still detaches.
+While attached to a session, press `Ctrl+[` to open the e.cat interactive terminal. It currently provides `upload` and `download` (logic to be added later), plus `help` and `exit`. Press `exit` or `Enter` on an empty line to return to the session. Press `Ctrl+C` to detach on the client side; the remote session keeps running.
 
 ```text
 e.cat> help

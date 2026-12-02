@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const detachKey = 0x07
+const detachKey = 0x03
 
 type netShell struct {
 	id       int
@@ -90,7 +90,7 @@ func addShell(conn net.Conn, listenID int, execMode bool, tty, broker bool, iFil
 	shells = append(shells, s)
 	shellsMu.Unlock()
 
-	info("shell sh%d from %s (detach: Ctrl+G)", id, s.remote)
+	info("shell sh%d from %s (detach: Ctrl+C)", id, s.remote)
 
 	if tty {
 		conn.Write([]byte(ttyBootstrap()))
