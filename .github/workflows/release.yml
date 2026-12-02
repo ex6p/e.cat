@@ -1,0 +1,87 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: linux
+            goarch: arm
+            goarm: "7"
+          - goos: linux
+            goarch: 386
+          - goos: linux
+            goarch: riscv64
+          - goos: linux
+            goarch: loong64
+          - goos: windows
+            goarch: amd64
+            ext: .exe
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.21"
+
+      - name: build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+          EXT: ${{ matrix.ext }}
+          CGO_ENABLED: "0"
+        run: |
+          name="e.cat-${GOOS}-${GOARCH}"
+          [ -n "$GOARM" ] && name="${name}-v${GOARM}"
+          [ -n "$EXT" ] && name="${name}${EXT}"
+          go build -trimpath \
+            -ldflags="-s -w -X main.commit=$(git rev-parse --short HEAD)" \
+            -o "$name" .
+          echo "artifact=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.artifact }}
+          path: ${{ env.artifact }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: flatten
+        run: |
+          mkdir -p out
+          find dist -type f -exec mv {} out/ \;
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: latest (${{ github.sha }})
+          body: Automated cross-build from commit ${{ github.sha }}.
+          files: out/*
+          make_latest: true
