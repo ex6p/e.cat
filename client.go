@@ -48,7 +48,7 @@ func runClient(network, host string, port int, timeout time.Duration, verbose bo
 	}
 
 	if eCmd != "" || cCmd != "" {
-		runExec(conn, eCmd, cCmd, false, "")
+		runExec(conn, eCmd, cCmd, true, "")
 		return
 	}
 	if iFile != "" {

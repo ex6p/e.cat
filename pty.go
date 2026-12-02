@@ -67,9 +67,9 @@ func attachConn(conn net.Conn, shellID int, execMode bool, outFile *os.File) {
 		shown = len(str)
 	}
 	if s != nil {
-		fmt.Printf("%s(attached sh%d; detach: Ctrl+C)%s\r\n", cDim, s.id, cReset)
+		fmt.Printf("%sattached sh%d; detach Ctrl+C%s\r\n", cDim, s.id, cReset)
 	} else {
-		fmt.Printf("%s(connected; detach: Ctrl+C)%s\r\n", cDim, cReset)
+		fmt.Printf("%sconnected; detach Ctrl+C%s\r\n", cDim, cReset)
 	}
 	emit()
 

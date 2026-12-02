@@ -76,6 +76,10 @@ func runExecPTY(conn net.Conn, shell string) {
 	cmd.Stdin = s
 	cmd.Stdout = s
 	cmd.Stderr = s
+	cmd.Env = os.Environ()
+	if os.Getenv("TERM") == "" {
+		cmd.Env = append(cmd.Env, "TERM=xterm")
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}
 	if err := cmd.Start(); err != nil {
 		os.Stderr.WriteString("e.cat: warning: native PTY start failed (" + err.Error() + "); using plain shell\n")
