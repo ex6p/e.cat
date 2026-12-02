@@ -231,6 +231,10 @@ Short clusters work: `-lvnp4444`, `-zv host 80`. Flags can appear before or afte
 | `-e <cmd>` | Execute command on connect. |
 | `-c <cmd>` | Execute shell command on connect. |
 | `-L <host:port>` | TCP/UDP port forwarder. |
+| `-X <password>` | Encrypt traffic with a password (AES-256-GCM). |
+| `--encrypt <password>` | Alias for `-X`. |
+| `--web` | Mask traffic as HTTP requests. |
+| `--http` | Alias for `--web`. |
 | `--broker` | Chat relay between clients. |
 | `--chat` | Alias for --broker. |
 | `--tty` | Auto-stabilize incoming shell. |
@@ -358,6 +362,30 @@ e.cat -c "cat /etc/os-release" -lvnp 4444
 ```
 
 `-e` executes a binary. `-c` executes a shell command line.
+
+---
+
+## Encryption
+
+`-X <password>` (alias `--encrypt`) encrypts the whole stream with AES-256-GCM. Both sides must use the same password. The key is derived from the password with SHA-256. Each chunk is an independent authenticated record, so tampering is detected and wrong passwords yield no plaintext.
+
+```sh
+e.cat -X hunter2 -lvnp 4444
+e.cat -X hunter2 127.0.0.1 4444
+```
+
+---
+
+## Web masking
+
+`--web` (alias `--http`) wraps the stream in HTTP-looking requests so it blends with normal web traffic. Combine it with `-X` to both encrypt and disguise. Both sides must pass the same flags.
+
+```sh
+e.cat --web -X hunter2 -lvnp 4444
+e.cat --web -X hunter2 127.0.0.1 4444
+```
+
+`-X` and `--web` apply to TCP and Unix sockets. They are ignored over UDP.
 
 
 ---

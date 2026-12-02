@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func runClient(network, host string, port int, timeout time.Duration, verbose bool, iFile, oFile, eCmd, cCmd, src string) {
+func runClient(network, host string, port int, timeout time.Duration, verbose bool, iFile, oFile, eCmd, cCmd, src, password string, web bool) {
 	addr := host
 	if network != "unix" {
 		addr = net.JoinHostPort(host, strconv.Itoa(port))
@@ -33,6 +33,19 @@ func runClient(network, host string, port int, timeout time.Duration, verbose bo
 		info("e.cat: connected to %s in %v", addr, time.Since(start).Round(time.Millisecond))
 	}
 	logLine("$ e.cat %s %d", host, port)
+
+	if password != "" || web {
+		wc, werr := wrapConn(conn, password, web)
+		if werr != nil {
+			errp("e.cat: %v", werr)
+			conn.Close()
+			return
+		}
+		conn = wc
+		if verbose {
+			info("e.cat: transport wrapped (crypt=%v web=%v)", password != "", web)
+		}
+	}
 
 	if eCmd != "" || cCmd != "" {
 		runExec(conn, eCmd, cCmd, false, "")

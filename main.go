@@ -30,11 +30,14 @@ func usage() {
   e.cat -L <host:port> -l -p <p>   TCP port forwarder
   e.cat --broker -l -p <p>         chat relay between clients
   e.cat --tty -l -p <p>            auto-stabilize incoming shell
+  e.cat -X <password> ...          encrypt traffic (AES-256-GCM)
+  e.cat --web ...                  mask traffic as HTTP
   e.cat --up                         update from GitHub repository
 
 flags:
   -l -p <port> -u -U -z -w <sec> -v -n -k -s <src>
   -4 -6 -N -q -i <file> -o <file> -e <cmd> -c <cmd> -L <host:port>
+  -X <password> --web --http
   --broker --chat --tty --pty --no-pty --shell PATH
   --json --open-only --min-rate N --max-rate N
   --up --help --version
@@ -80,6 +83,10 @@ func main() {
 	help := fs.Bool("help", false, "show help")
 	showVer := fs.Bool("version", false, "show version")
 	up := fs.Bool("up", false, "update from GitHub repository")
+	enc := fs.String("X", "", "encrypt traffic with password (AES-256-GCM)")
+	encLong := fs.String("encrypt", "", "encrypt traffic with password (AES-256-GCM)")
+	web := fs.Bool("web", false, "mask traffic as HTTP")
+	webLong := fs.Bool("http", false, "mask traffic as HTTP (alias)")
 	if err := fs.Parse(expanded); err != nil {
 		setExit(2)
 		return
@@ -99,6 +106,11 @@ func main() {
 	_ = n
 	_ = k
 	_ = noshut
+	password := *enc
+	if password == "" {
+		password = *encLong
+	}
+	webMask := *web || *webLong
 	brokerOn := *broker || *chat
 	pos := fs.Args()
 
@@ -147,14 +159,14 @@ func main() {
 		startForward(port, *fwd, *v)
 	case *l:
 		ptyOn := *ptyFlg && !*noPty
-		startListener(host, port, network, *v, *eCmd, *cCmd, *tty, ptyOn, *shellPath, brokerOn, *iFile, *oFile, *src, *quit)
+		startListener(host, port, network, *v, *eCmd, *cCmd, *tty, ptyOn, *shellPath, brokerOn, *iFile, *oFile, *src, *quit, password, webMask)
 	default:
 		if host == "" || (port == 0 && network != "unix") {
 			warn("usage: e.cat [-lvnpuzw] <host> <port> | e.cat -l [-p port> | e.cat --help")
 			setExit(2)
 			return
 		}
-		runClient(network, host, port, timeout, *v, *iFile, *oFile, *eCmd, *cCmd, *src)
+		runClient(network, host, port, timeout, *v, *iFile, *oFile, *eCmd, *cCmd, *src, password, webMask)
 	}
 	os.Exit(exitCode)
 }

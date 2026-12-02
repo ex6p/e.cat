@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-var valueFlags = map[byte]bool{'p': true, 'w': true, 'e': true, 'c': true, 'i': true, 'o': true, 'L': true}
-var valueLongFlags = map[string]bool{"--min-rate": true, "--max-rate": true}
+var valueFlags = map[byte]bool{'p': true, 'w': true, 'e': true, 'c': true, 'i': true, 'o': true, 'L': true, 'X': true}
+var valueLongFlags = map[string]bool{"--min-rate": true, "--max-rate": true, "--encrypt": true}
 
 func duration(sec int) time.Duration {
 	if sec <= 0 {
