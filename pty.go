@@ -272,10 +272,6 @@ func printProgress(off, total int64, label string) {
 }
 
 func interactiveInject(s *netShell, conn net.Conn, execMode bool) {
-	if execMode {
-		warn("inject: not available for exec sessions")
-		return
-	}
 	exe, err := os.Executable()
 	if err != nil {
 		errp("inject: %v", err)
@@ -317,10 +313,6 @@ func interactiveInject(s *netShell, conn net.Conn, execMode bool) {
 }
 
 func interactiveUpload(s *netShell, conn net.Conn, execMode bool, args []string) {
-	if execMode {
-		warn("upload: not available for exec sessions")
-		return
-	}
 	if len(args) < 1 {
 		warn("usage: upload <local> [remote]")
 		return
@@ -368,10 +360,6 @@ func interactiveUpload(s *netShell, conn net.Conn, execMode bool, args []string)
 }
 
 func interactiveDownload(s *netShell, conn net.Conn, execMode bool, args []string) {
-	if execMode {
-		warn("download: not available for exec sessions")
-		return
-	}
 	if len(args) < 1 {
 		warn("usage: download <remote> [local]")
 		return
