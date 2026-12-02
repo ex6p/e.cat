@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"io"
 	"net"
 	"os"
@@ -154,71 +153,5 @@ func broadcastShell(listenID int, from *netShell, data []byte) {
 			o.conn.Write(data)
 		}
 		o.mu.Unlock()
-	}
-}
-
-func cmdShells(args []string) {
-	list := shellsList()
-	if len(list) == 0 {
-		fmt.Println(cDim + "(no shells)" + cReset)
-		return
-	}
-	fmt.Printf("%sShells:%s\n", cBold, cReset)
-	for _, s := range list {
-		st := cGreen + "alive" + cReset
-		if !s.running() {
-			st = cDim + "closed" + cReset
-		}
-		kind := "tcp"
-		if s.execMode {
-			kind = "exec"
-		}
-		fmt.Printf("  sh%-3d %-5s %-22s %s\n", s.id, kind, s.remote, st)
-	}
-}
-
-func cmdShellOut(args []string) {
-	if len(args) < 1 {
-		warn("usage: out shN")
-		return
-	}
-	s := findShell(atoiSh(args[0]))
-	if s == nil {
-		warn("no such shell: %s", args[0])
-		return
-	}
-	fmt.Print(s.buf.String())
-}
-
-func cmdShellKill(args []string) {
-	if len(args) < 1 {
-		warn("usage: kill shN")
-		return
-	}
-	s := findShell(atoiSh(args[0]))
-	if s == nil {
-		warn("no such shell: %s", args[0])
-		return
-	}
-	s.close()
-	removeShell(s)
-	info("shell sh%d closed.", s.id)
-}
-
-func cmdShellSend(args []string) {
-	if len(args) < 2 {
-		warn("usage: send shN <command>")
-		return
-	}
-	s := findShell(atoiSh(args[0]))
-	if s == nil {
-		warn("no such shell: %s", args[0])
-		return
-	}
-	s.mu.Lock()
-	_, werr := s.conn.Write([]byte(join(args[1:], " ") + "\n"))
-	s.mu.Unlock()
-	if werr != nil {
-		errp("send sh%d: %v", s.id, werr)
 	}
 }

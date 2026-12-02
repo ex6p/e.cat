@@ -310,6 +310,16 @@ script -> python3 -> python -> ruby -> perl -> expect -> shell
 
 If no PTY helper exists, e.cat still starts the selected shell without a PTY.
 
+### Interactive mode
+
+While attached to a session, press `Ctrl+[` to open the e.cat interactive terminal. It currently provides `upload` and `download` (logic to be added later), plus `help` and `exit`. Press `exit` or `Enter` on an empty line to return to the session. `Ctrl+G` still detaches.
+
+```text
+e.cat> help
+commands: upload <local> [remote] | download <remote> [local] | exit
+e.cat> upload file.bin /tmp/file.bin
+```
+
 
 ---
 
