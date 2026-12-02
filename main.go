@@ -8,7 +8,7 @@ import (
 	"strconv"
 )
 
-const version = "0.1.1"
+const version = "0.1.2"
 
 var exitCode int
 

@@ -62,6 +62,7 @@ func openPTY() (*os.File, *os.File, error) {
 func runExecPTY(conn net.Conn, shell string) {
 	m, s, err := openPTY()
 	if err != nil {
+		os.Stderr.WriteString("e.cat: warning: native PTY unavailable (" + err.Error() + "); using plain shell\n")
 		runExecPlain(conn, shell, "")
 		return
 	}
@@ -77,6 +78,7 @@ func runExecPTY(conn net.Conn, shell string) {
 	cmd.Stderr = s
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}
 	if err := cmd.Start(); err != nil {
+		os.Stderr.WriteString("e.cat: warning: native PTY start failed (" + err.Error() + "); using plain shell\n")
 		m.Close()
 		s.Close()
 		runExecPlain(conn, shell, "")
