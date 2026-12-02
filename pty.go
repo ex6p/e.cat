@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -156,21 +155,21 @@ func restoreRaw() {
 }
 
 func interactivePrompt(s *netShell, conn net.Conn, execMode bool) {
-	cooked := exec.Command("stty", "sane")
-	cooked.Stdin = os.Stdin
-	cooked.Run()
+	// stay in raw mode and do our own line editing so Ctrl+] (0x1d) is
+	// detected immediately instead of waiting for Enter in cooked mode.
 	syscall.SetNonblock(int(os.Stdin.Fd()), false)
 	signal.Ignore(os.Interrupt)
 	defer signal.Reset(os.Interrupt)
 
-	fmt.Printf("\r\n%s── e.cat interactive  (Ctrl+] to resume session) ──%s\r\n", cCyan, cReset)
+	fmt.Printf("\r\n%s── e.cat interactive  (Ctrl+] resumes session) ──%s\r\n", cCyan, cReset)
 	fmt.Printf("%scommands: inject | upload <local> [remote] | download <remote> [local] | help | exit%s\r\n", cDim, cReset)
-	r := bufio.NewReader(os.Stdin)
+	fd := int(os.Stdin.Fd())
 	for {
 		fmt.Printf("%se.cat>%s ", cCyan, cReset)
-		line, err := r.ReadString('\n')
-		if err != nil {
-			break
+		line, resume := readCmdLine(fd)
+		if resume {
+			fmt.Printf("\r\n")
+			return
 		}
 		parts := parseCmd(strings.TrimSpace(line))
 		if len(parts) == 0 {
@@ -194,6 +193,40 @@ func interactivePrompt(s *netShell, conn net.Conn, execMode bool) {
 			interactiveDownload(s, conn, execMode, parts[1:])
 		default:
 			warn("unknown command: %s (try: help)", parts[0])
+		}
+	}
+}
+
+// readCmdLine reads one line from fd in raw mode with manual echo. It returns
+// resume=true when Ctrl+] (0x1d) is pressed, so the caller can jump back to
+// the session without pressing Enter.
+func readCmdLine(fd int) (string, bool) {
+	var out []byte
+	b := make([]byte, 1)
+	for {
+		n, err := syscall.Read(fd, b)
+		if n <= 0 || err != nil {
+			if err == syscall.EINTR {
+				continue
+			}
+			return string(out), false
+		}
+		c := b[0]
+		switch {
+		case c == 0x1d: // Ctrl+] -> resume
+			return string(out), true
+		case c == '\r' || c == '\n':
+			fmt.Print("\r\n")
+			return string(out), false
+		case c == 0x7f || c == 0x08: // backspace
+			if len(out) > 0 {
+				out = out[:len(out)-1]
+				fmt.Print("\b \b")
+			}
+		case c == 0x03: // Ctrl+C ignored at prompt
+		case c >= 0x20:
+			out = append(out, c)
+			fmt.Printf("%c", c)
 		}
 	}
 }
