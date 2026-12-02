@@ -49,6 +49,7 @@
 20. [Update](#update)
 21. [Security](#security)
 22. [License](#license)
+23. [Demo](#demo)
 
 ---
 
@@ -446,3 +447,11 @@ e.cat is a power tool. It can expose shells and transfer files. Use it only on n
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+---
+
+## Demo
+
+<video src="fsoc.mp4" controls muted></video>
+
+[fsoc.mp4](fsoc.mp4)
