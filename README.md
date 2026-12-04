@@ -1,6 +1,6 @@
 <div align="center">
 
-# e.cat
+# e.cat - evil concatenate
 
 ### Native netcat / ncat alternative in a single Go binary.
 
