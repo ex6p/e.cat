@@ -70,7 +70,7 @@ func AttachConn(c net.Conn, shellID int, execMode bool, outFile *os.File) {
 		shown = len(str)
 	}
 	if s != nil {
-		fmt.Printf("\r\n%sattached sh%d; detach Ctrl+C%s\r\n", log.CDim, s.ID, log.CReset)
+		fmt.Printf("\r\n%sattached sh%d; detach Ctrl+]%s\r\n", log.CDim, s.ID, log.CReset)
 	}
 	emit()
 

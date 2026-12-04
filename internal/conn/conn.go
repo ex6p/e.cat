@@ -11,7 +11,7 @@ import (
 	"ecat/internal/term"
 )
 
-const DetachKey = 0x03
+const DetachKey = 0x1d
 
 type NetShell struct {
 	ID       int
@@ -93,7 +93,7 @@ func AddShell(conn net.Conn, listenID int, execMode bool, tty, broker bool, iFil
 	shells = append(shells, s)
 	shellsMu.Unlock()
 
-	log.Info("shell sh%d from %s (detach: Ctrl+C)", id, s.Remote)
+	log.Info("shell sh%d from %s (detach: Ctrl+])", id, s.Remote)
 
 	if tty {
 		term.SendBootstrap(conn)

@@ -326,7 +326,7 @@ If no PTY helper exists, e.cat still starts the selected shell without a PTY.
 
 ## Interactive mode
 
-While attached to a session, press `Ctrl+]` to open the e.cat interactive terminal. It provides `inject`, `upload` and `download`, plus `help` and `exit`. Press `exit` or `Enter` on an empty line to return to the session. Press `Ctrl+C` to detach on the client side; the remote session keeps running.
+While attached to a session, press `Ctrl+]` to open the e.cat interactive terminal. It provides `inject`, `upload` and `download`, plus `help` and `exit`. Press `exit` or `Enter` on an empty line to return to the session. Press `Ctrl+]` again to detach on the client side; the remote session keeps running.
 
 - `upload <local> [remote]` — send a local file to the remote side (default remote path `/tmp/<name>`).
 - `download <remote> [local]` — fetch a remote file to your local machine (default local name = remote basename).
