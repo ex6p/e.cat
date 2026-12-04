@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-log() { printf '\033[1;32m[ecat]\033[0m %s\n' "$*"; }
+log() { printf '\033[1;32m[ecat]\033[0m %s\n' "$*" >&2; }
 warn() { printf '\033[1;33m[ecat]\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31m[ecat]\033[0m %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -32,13 +32,12 @@ PY
   fi
 }
 
-# Map current OS/arch to GitHub release asset naming
 release_arch() {
   case "$(uname -m)" in
     x86_64|amd64) echo "amd64" ;;
     aarch64|arm64) echo "arm64" ;;
-    armv7l) echo "armv7l" ;;
-    armv6l) echo "armv6l" ;;
+    armv7l) echo "arm" ;;
+    armv6l) echo "arm" ;;
     i386|i686) echo "386" ;;
     ppc64le) echo "ppc64le" ;;
     s390x) echo "s390x" ;;
@@ -56,14 +55,13 @@ release_os() {
   esac
 }
 
-# Try to download prebuilt binary from GitHub releases
 try_download_binary() {
   local os arch asset url
   os=$(release_os)
   arch=$(release_arch)
   [ -n "$os" ] && [ -n "$arch" ] || return 1
 
-  asset="e.cat_${os}_${arch}"
+  asset="e.cat-${os}-${arch}"
   url="https://github.com/ex6p/e.cat/releases/latest/download/${asset}"
 
   log "trying prebuilt binary: $asset"
@@ -195,21 +193,16 @@ install_go_user() {
 
   export PATH="$HOME/.local/go/bin:$PATH"
 
-  # Add to shell config files for persistence
   local go_path_line='export PATH="$HOME/.local/go/bin:$PATH"'
-  # bash
   if [ -f "$HOME/.bashrc" ] && ! grep -qs "$HOME/.local/go/bin" "$HOME/.bashrc" 2>/dev/null; then
     printf '\n%s\n' "$go_path_line" >> "$HOME/.bashrc"
   fi
-  # zsh
   if [ -f "$HOME/.zshrc" ] && ! grep -qs "$HOME/.local/go/bin" "$HOME/.zshrc" 2>/dev/null; then
     printf '\n%s\n' "$go_path_line" >> "$HOME/.zshrc"
   fi
-  # fish
   if [ -f "$HOME/.config/fish/config.fish" ] && ! grep -qs "$HOME/.local/go/bin" "$HOME/.config/fish/config.fish" 2>/dev/null; then
     printf '\nset -gx PATH $HOME/.local/go/bin $PATH\n' >> "$HOME/.config/fish/config.fish"
   fi
-  # profile (fallback)
   if [ -f "$HOME/.profile" ] && ! grep -qs "$HOME/.local/go/bin" "$HOME/.profile" 2>/dev/null; then
     printf '\n%s\n' "$go_path_line" >> "$HOME/.profile"
   fi
@@ -224,11 +217,9 @@ build_from_source() {
   work=$script_dir
   tmp=""
 
-  # Go up to project root if running from scripts/
   if [ ! -f "$script_dir/../go.mod" ] || [ ! -f "$script_dir/../Makefile" ]; then
     log "source not found next to installer, downloading GitHub repository"
     tmp=$(mktemp -d)
-    # Cleanup temp dir on exit
     trap 'rm -rf "$tmp"' RETURN
     download "https://github.com/ex6p/e.cat/archive/refs/heads/main.tar.gz" "$tmp/src.tar.gz"
     tar -C "$tmp" -xzf "$tmp/src.tar.gz"
@@ -256,20 +247,18 @@ build_from_source() {
     make clean >/dev/null 2>&1 || true
     make
   else
-    go build -trimpath -ldflags="-s -w" -o e.cat .
+    go build -trimpath -ldflags="-s -w" -o e.cat ./cmd/e.cat
   fi
 
   echo "$work/e.cat"
 }
 
-# Main install flow
 os=$(uname -s)
 arch=$(uname -m)
 pm=$(detect_pm)
 log "system: $os/$arch"
 log "package manager: $pm"
 
-# Try prebuilt binary first
 binary_path=""
 tmp_binary=""
 if binary_path=$(try_download_binary); then
@@ -280,7 +269,6 @@ else
   binary_path=$(build_from_source)
 fi
 
-# Install binary
 if [ "$(id -u)" -eq 0 ] || [ -w /usr/local/bin ]; then
   dest=/usr/local/bin
 else
@@ -295,7 +283,6 @@ else
   chmod 755 "$dest/e.cat"
 fi
 
-# Cleanup temp binary if it was downloaded
 [ -n "$tmp_binary" ] && rm -f "$tmp_binary"
 
 log "installed: $dest/e.cat"

@@ -176,7 +176,7 @@ make install
 The build command is:
 
 ```sh
-go build -trimpath -ldflags="-s -w" -o e.cat .
+go build -trimpath -ldflags="-s -w" -o e.cat ./cmd/e.cat
 ```
 
 `-trimpath` removes local paths. `-ldflags="-s -w"` strips debug information. The result is a small static binary.
