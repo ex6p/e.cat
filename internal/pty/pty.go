@@ -70,7 +70,7 @@ func AttachConn(c net.Conn, shellID int, execMode bool, outFile *os.File) {
 		shown = len(str)
 	}
 	if s != nil {
-		fmt.Printf("\r\n%sattached sh%d; interactive Ctrl+I, detach Ctrl+]%s\r\n", log.CDim, s.ID, log.CReset)
+		fmt.Printf("\r\n%sattached sh%d; interactive Ctrl+_, detach Ctrl+]%s\r\n", log.CDim, s.ID, log.CReset)
 	}
 	emit()
 
@@ -132,7 +132,7 @@ func AttachConn(c net.Conn, shellID int, execMode bool, outFile *os.File) {
 	}
 }
 
-const InteractiveKey = 0x09
+const InteractiveKey = 0x1f
 
 func WriteNorm(p []byte, outFile *os.File) {
 	out := make([]byte, 0, len(p)+8)

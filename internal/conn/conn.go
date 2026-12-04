@@ -93,7 +93,7 @@ func AddShell(conn net.Conn, listenID int, execMode bool, tty, broker bool, iFil
 	shells = append(shells, s)
 	shellsMu.Unlock()
 
-	log.Info("shell sh%d from %s (interactive: Ctrl+I, detach: Ctrl+])", id, s.Remote)
+	log.Info("shell sh%d from %s (interactive: Ctrl+_, detach: Ctrl+])", id, s.Remote)
 
 	if tty {
 		term.SendBootstrap(conn)
