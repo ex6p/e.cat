@@ -290,7 +290,7 @@ func RandToken() string {
 
 func WaitMarker(s *conn.NetShell, c net.Conn, token string, timeout time.Duration, onProgress func(int)) (string, bool) {
 	deadline := time.Now().Add(timeout)
-	needle := "\n" + token + "\n"
+	needle := token
 	if s == nil {
 		acc := make([]byte, 0, 4096)
 		buf := make([]byte, 32*1024)
