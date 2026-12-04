@@ -70,7 +70,7 @@ func AttachConn(c net.Conn, shellID int, execMode bool, outFile *os.File) {
 		shown = len(str)
 	}
 	if s != nil {
-		fmt.Printf("\r\n%sattached sh%d; detach Ctrl+]%s\r\n", log.CDim, s.ID, log.CReset)
+		fmt.Printf("\r\n%sattached sh%d; interactive Ctrl+I, detach Ctrl+]%s\r\n", log.CDim, s.ID, log.CReset)
 	}
 	emit()
 
@@ -132,7 +132,7 @@ func AttachConn(c net.Conn, shellID int, execMode bool, outFile *os.File) {
 	}
 }
 
-const InteractiveKey = 0x1d
+const InteractiveKey = 0x09
 
 func WriteNorm(p []byte, outFile *os.File) {
 	out := make([]byte, 0, len(p)+8)
@@ -160,7 +160,7 @@ func InteractivePrompt(s *conn.NetShell, c net.Conn, execMode bool) {
 	signal.Ignore(os.Interrupt)
 	defer signal.Reset(os.Interrupt)
 
-	fmt.Printf("\r\n%s── e.cat interactive  (Ctrl+] resumes session) ──%s\r\n", log.CCyan, log.CReset)
+	fmt.Printf("\r\n%s── e.cat interactive  (exit/Enter resumes) ──%s\r\n", log.CCyan, log.CReset)
 	fmt.Printf("%scommands: !<cmd> | inject | upload <local> [remote] | download <remote> [local] | help | exit%s\r\n", log.CDim, log.CReset)
 
 	// Background reader to keep s.Buf updated while in interactive mode
@@ -209,7 +209,7 @@ func InteractivePrompt(s *conn.NetShell, c net.Conn, execMode bool) {
 			fmt.Printf("  inject                       load e.cat into remote RAM (/dev/shm)\n")
 			fmt.Printf("  upload <local> [remote]      send local file -> remote (default /tmp/<name>)\n")
 			fmt.Printf("  download <remote> [local]    fetch remote file -> local (default ./<name>)\n")
-			fmt.Printf("  exit                         back to shell (Ctrl+] also resumes)\n")
+			fmt.Printf("  exit                         back to shell (Enter also resumes)\n")
 		case "inject":
 			InteractiveInject(s, c, execMode)
 		case "upload":
@@ -251,8 +251,6 @@ func ReadCmdLine(fd int) (string, bool) {
 		}
 		c := b[0]
 		switch {
-		case c == 0x1d:
-			return string(out), true
 		case c == '\r' || c == '\n':
 			fmt.Print("\r\n")
 			return string(out), false
