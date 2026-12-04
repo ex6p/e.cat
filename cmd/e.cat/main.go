@@ -19,7 +19,7 @@ import (
 	"ecat/internal/update"
 )
 
-const Version = "0.1.28"
+const Version = "0.1.29"
 
 func main() {
 	logo.PrintLogo()

@@ -385,30 +385,30 @@ func InteractiveInject(s *conn.NetShell, c net.Conn, execMode bool) {
 	total := int64(len(b64))
 	var sent int64
 
-	go func() {
-		RemoteWrite(s, c, "rm -f "+remote+"\n")
-		RemoteWrite(s, c, "cat > '"+remote+".b64' << 'ECAT_EOF'\n")
-		time.Sleep(100 * time.Millisecond)
-		for i := 0; i < len(b64); i += line {
-			end := i + line
-			if end > len(b64) {
-				end = len(b64)
-			}
-			RemoteWrite(s, c, b64[i:end]+"\n")
-			sent = int64(end)
-			PrintProgress(sent, total, "inject")
+	RemoteWrite(s, c, "rm -f "+remote+"\n")
+	RemoteWrite(s, c, "cat > '"+remote+".b64' << 'ECAT_EOF'\n")
+	time.Sleep(100 * time.Millisecond)
+
+	for i := 0; i < len(b64); i += line {
+		end := i + line
+		if end > len(b64) {
+			end = len(b64)
 		}
-		RemoteWrite(s, c, "ECAT_EOF\n")
-		RemoteWrite(s, c, "base64 -d < '"+remote+".b64' > '"+remote+"' && rm -f '"+remote+".b64' && chmod +x '"+remote+"'\n")
-		RemoteWrite(s, c, "echo "+done+"\n")
-		if _, ok := WaitMarker(s, c, done, 300*time.Second, nil); ok {
-			notify("e.cat inject", "e.cat loaded into RAM at "+remote)
-		} else {
-			notify("e.cat inject", "timed out waiting for remote")
-		}
-	}()
-	fmt.Printf("\r\ninject: sending... (background, will notify on completion)\r\n")
-	fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
+		RemoteWrite(s, c, b64[i:end]+"\n")
+		sent = int64(end)
+		PrintProgress(sent, total, "inject")
+	}
+	RemoteWrite(s, c, "ECAT_EOF\n")
+	RemoteWrite(s, c, "base64 -d < '"+remote+".b64' > '"+remote+"' && rm -f '"+remote+".b64' && chmod +x '"+remote+"'\n")
+	RemoteWrite(s, c, "echo "+done+"\n")
+
+	// Show 100% immediately after upload, then wait for remote processing
+	PrintProgress(total, total, "inject")
+	if _, ok := WaitMarker(s, c, done, 300*time.Second, nil); ok {
+		fmt.Printf("\r\n%sinject: e.cat loaded into RAM at %s%s\r\n", log.CGreen, remote, log.CReset)
+	} else {
+		fmt.Printf("\r\n%sinject: timed out waiting for remote%s\r\n", log.CYel, log.CReset)
+	}
 }
 
 func InteractiveUpload(s *conn.NetShell, c net.Conn, execMode bool, args []string) {
@@ -430,39 +430,38 @@ func InteractiveUpload(s *conn.NetShell, c net.Conn, execMode bool, args []strin
 	token := RandToken()
 	done := "DONE_" + token
 
-	go func() {
-		RemoteWrite(s, c, "cat > '"+remote+".b64' << 'ECAT_EOF'\n")
-		time.Sleep(100 * time.Millisecond)
-		const line = 120
-		total := int64(len(data))
-		var sent int64
-		if len(b64) == 0 {
-			PrintProgress(0, 0, "upload")
+	RemoteWrite(s, c, "cat > '"+remote+".b64' << 'ECAT_EOF'\n")
+	time.Sleep(100 * time.Millisecond)
+	const line = 120
+	total := int64(len(data))
+	var sent int64
+	if len(b64) == 0 {
+		PrintProgress(0, 0, "upload")
+	}
+	for i := 0; i < len(b64); i += line {
+		end := i + line
+		if end > len(b64) {
+			end = len(b64)
 		}
-		for i := 0; i < len(b64); i += line {
-			end := i + line
-			if end > len(b64) {
-				end = len(b64)
-			}
-			RemoteWrite(s, c, b64[i:end]+"\n")
-			sent = int64(end) * 3 / 4
-			if sent > total {
-				sent = total
-			}
-			PrintProgress(sent, total, "upload")
+		RemoteWrite(s, c, b64[i:end]+"\n")
+		sent = int64(end) * 3 / 4
+		if sent > total {
+			sent = total
 		}
-		fmt.Println()
-		RemoteWrite(s, c, "ECAT_EOF\n")
-		RemoteWrite(s, c, "base64 -d < '"+remote+".b64' > '"+remote+"' && rm -f '"+remote+".b64'\n")
-		RemoteWrite(s, c, "echo "+done+"\n")
-		if _, ok := WaitMarker(s, c, done, 120*time.Second, nil); ok {
-			notify("e.cat upload", filepath.Base(local)+" -> "+remote)
-		} else {
-			notify("e.cat upload", "timed out waiting for remote")
-		}
-	}()
-	fmt.Printf("\r\nupload: sending... (background, will notify on completion)\r\n")
-	fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
+		PrintProgress(sent, total, "upload")
+	}
+	fmt.Println()
+	RemoteWrite(s, c, "ECAT_EOF\n")
+	RemoteWrite(s, c, "base64 -d < '"+remote+".b64' > '"+remote+"' && rm -f '"+remote+".b64'\n")
+	RemoteWrite(s, c, "echo "+done+"\n")
+
+	// Show 100% immediately after upload, then wait for remote processing
+	PrintProgress(total, total, "upload")
+	if _, ok := WaitMarker(s, c, done, 120*time.Second, nil); ok {
+		fmt.Printf("\r\n%supload: %s -> %s (%d bytes)%s\r\n", log.CGreen, filepath.Base(local), remote, len(data), log.CReset)
+	} else {
+		fmt.Printf("\r\n%supload: timed out waiting for remote%s\r\n", log.CYel, log.CReset)
+	}
 }
 
 func InteractiveDownload(s *conn.NetShell, c net.Conn, execMode bool, args []string) {
