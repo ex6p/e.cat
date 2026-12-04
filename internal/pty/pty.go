@@ -165,10 +165,17 @@ func InteractivePrompt(s *conn.NetShell, c net.Conn, execMode bool) {
 
 	// Background reader to keep s.Buf updated while in interactive mode
 	readDone := make(chan struct{})
+	readCancel := make(chan struct{})
 	if s != nil {
 		go func() {
 			buf := make([]byte, 32*1024)
 			for {
+				select {
+				case <-readCancel:
+					close(readDone)
+					return
+				default:
+				}
 				n, err := c.Read(buf)
 				if n > 0 {
 					s.Mu.Lock()
@@ -176,10 +183,10 @@ func InteractivePrompt(s *conn.NetShell, c net.Conn, execMode bool) {
 					s.Mu.Unlock()
 				}
 				if err != nil {
-					break
+					close(readDone)
+					return
 				}
 			}
-			close(readDone)
 		}()
 	}
 
@@ -189,6 +196,8 @@ func InteractivePrompt(s *conn.NetShell, c net.Conn, execMode bool) {
 		line, resume := ReadCmdLine(fd)
 		if resume {
 			fmt.Printf("\r\n")
+			close(readCancel)
+			<-readDone
 			return
 		}
 		if strings.HasPrefix(strings.TrimSpace(line), "!") {
@@ -202,6 +211,8 @@ func InteractivePrompt(s *conn.NetShell, c net.Conn, execMode bool) {
 		switch parts[0] {
 		case "exit", "quit", "back":
 			fmt.Println()
+			close(readCancel)
+			<-readDone
 			return
 		case "help":
 			fmt.Printf("%scommands:%s\n", log.CBold, log.CReset)
@@ -377,6 +388,7 @@ func InteractiveInject(s *conn.NetShell, c net.Conn, execMode bool) {
 	go func() {
 		RemoteWrite(s, c, "rm -f "+remote+"\n")
 		RemoteWrite(s, c, "cat > '"+remote+".b64' << 'ECAT_EOF'\n")
+		time.Sleep(100 * time.Millisecond)
 		for i := 0; i < len(b64); i += line {
 			end := i + line
 			if end > len(b64) {
@@ -420,6 +432,7 @@ func InteractiveUpload(s *conn.NetShell, c net.Conn, execMode bool, args []strin
 
 	go func() {
 		RemoteWrite(s, c, "cat > '"+remote+".b64' << 'ECAT_EOF'\n")
+		time.Sleep(100 * time.Millisecond)
 		const line = 120
 		total := int64(len(data))
 		var sent int64
