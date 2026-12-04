@@ -192,11 +192,30 @@ install_go_user() {
   mkdir -p "$HOME/.local"
   tar -C "$HOME/.local" -xzf "$tmp/go.tgz"
   rm -rf "$tmp"
+
   export PATH="$HOME/.local/go/bin:$PATH"
-  if ! grep -qs "$HOME/.local/go/bin" "$HOME/.profile" 2>/dev/null; then
-    printf '\nexport PATH="$HOME/.local/go/bin:$PATH"\n' >> "$HOME/.profile"
+
+  # Add to shell config files for persistence
+  local go_path_line='export PATH="$HOME/.local/go/bin:$PATH"'
+  # bash
+  if [ -f "$HOME/.bashrc" ] && ! grep -qs "$HOME/.local/go/bin" "$HOME/.bashrc" 2>/dev/null; then
+    printf '\n%s\n' "$go_path_line" >> "$HOME/.bashrc"
   fi
-  log "Go installed to $HOME/.local/go"
+  # zsh
+  if [ -f "$HOME/.zshrc" ] && ! grep -qs "$HOME/.local/go/bin" "$HOME/.zshrc" 2>/dev/null; then
+    printf '\n%s\n' "$go_path_line" >> "$HOME/.zshrc"
+  fi
+  # fish
+  if [ -f "$HOME/.config/fish/config.fish" ] && ! grep -qs "$HOME/.local/go/bin" "$HOME/.config/fish/config.fish" 2>/dev/null; then
+    printf '\nset -gx PATH $HOME/.local/go/bin $PATH\n' >> "$HOME/.config/fish/config.fish"
+  fi
+  # profile (fallback)
+  if [ -f "$HOME/.profile" ] && ! grep -qs "$HOME/.local/go/bin" "$HOME/.profile" 2>/dev/null; then
+    printf '\n%s\n' "$go_path_line" >> "$HOME/.profile"
+  fi
+
+  log "Go installed to \$HOME/.local/go"
+  log "Restart your shell or run: export PATH=\"\$HOME/.local/go/bin:\$PATH\""
 }
 
 build_from_source() {
