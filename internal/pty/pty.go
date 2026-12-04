@@ -390,11 +390,9 @@ func InteractiveInject(s *conn.NetShell, c net.Conn, execMode bool) {
 		RemoteWrite(s, c, "base64 -d < '"+remote+".b64' > '"+remote+"' && rm -f '"+remote+".b64' && chmod +x '"+remote+"'\n")
 		RemoteWrite(s, c, "echo "+done+"\n")
 		if _, ok := WaitMarker(s, c, done, 300*time.Second, nil); ok {
-			fmt.Printf("\r\n%sinject: e.cat loaded into RAM at %s%s\r\n", log.CGreen, remote, log.CReset)
-			fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
+			notify("e.cat inject", "e.cat loaded into RAM at "+remote)
 		} else {
-			fmt.Printf("\r\n%sinject: timed out waiting for remote%s\r\n", log.CYel, log.CReset)
-			fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
+			notify("e.cat inject", "timed out waiting for remote")
 		}
 	}()
 	fmt.Printf("\r\ninject: sending... (background, will notify on completion)\r\n")
@@ -445,11 +443,9 @@ func InteractiveUpload(s *conn.NetShell, c net.Conn, execMode bool, args []strin
 		RemoteWrite(s, c, "base64 -d < '"+remote+".b64' > '"+remote+"' && rm -f '"+remote+".b64'\n")
 		RemoteWrite(s, c, "echo "+done+"\n")
 		if _, ok := WaitMarker(s, c, done, 120*time.Second, nil); ok {
-			fmt.Printf("\r\n%supload: %s -> %s (%d bytes)%s\r\n", log.CGreen, local, remote, len(data), log.CReset)
-			fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
+			notify("e.cat upload", filepath.Base(local)+" -> "+remote)
 		} else {
-			fmt.Printf("\r\n%supload: timed out waiting for remote%s\r\n", log.CYel, log.CReset)
-			fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
+			notify("e.cat upload", "timed out waiting for remote")
 		}
 	}()
 	fmt.Printf("\r\nupload: sending... (background, will notify on completion)\r\n")
@@ -533,5 +529,11 @@ func RunExecPlain(conn net.Conn, eCmd, cCmd string) {
 	cmd.Stderr = conn
 	if err := cmd.Run(); err != nil {
 		conn.Close()
+	}
+}
+
+func notify(title, msg string) {
+	if _, err := exec.LookPath("notify-send"); err == nil {
+		exec.Command("notify-send", title, msg).Run()
 	}
 }
