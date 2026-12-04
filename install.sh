@@ -227,6 +227,8 @@ build_from_source() {
   if [ ! -f "$script_dir/go.mod" ] || [ ! -f "$script_dir/Makefile" ]; then
     log "source not found next to installer, downloading GitHub repository"
     tmp=$(mktemp -d)
+    # Cleanup temp dir on exit
+    trap 'rm -rf "$tmp"' RETURN
     download "https://github.com/ex6p/e.cat/archive/refs/heads/main.tar.gz" "$tmp/src.tar.gz"
     tar -C "$tmp" -xzf "$tmp/src.tar.gz"
     work=$(find "$tmp" -maxdepth 1 -type d -name 'e.cat-*' | head -n1)
@@ -266,8 +268,10 @@ log "package manager: $pm"
 
 # Try prebuilt binary first
 binary_path=""
+tmp_binary=""
 if binary_path=$(try_download_binary); then
   log "using prebuilt binary"
+  tmp_binary="$binary_path"
 else
   warn "no prebuilt binary for $os/$arch, building from source"
   binary_path=$(build_from_source)
@@ -287,6 +291,9 @@ else
   cp "$binary_path" "$dest/e.cat"
   chmod 755 "$dest/e.cat"
 fi
+
+# Cleanup temp binary if it was downloaded
+[ -n "$tmp_binary" ] && rm -f "$tmp_binary"
 
 log "installed: $dest/e.cat"
 "$dest/e.cat" --version
