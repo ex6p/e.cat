@@ -7,7 +7,12 @@ import (
 )
 
 var valueFlags = map[byte]bool{'p': true, 'w': true, 'e': true, 'c': true, 'i': true, 'o': true, 'L': true, 'X': true}
-var valueLongFlags = map[string]bool{"--min-rate": true, "--max-rate": true, "--encrypt": true, "--shell": true}
+var valueLongFlags = map[string]bool{
+	"--min-rate": true, "--max-rate": true, "--encrypt": true, "--shell": true,
+	"--ssl-cert": true, "--ssl-key": true, "--ssl-ca": true, "--ssl-servername": true,
+	"--ssl-ciphers": true, "--ssl-alpn": true,
+	"--proxy": true, "--proxy-type": true, "--proxy-auth": true,
+}
 
 func duration(sec int) time.Duration {
 	if sec <= 0 {

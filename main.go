@@ -6,9 +6,10 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"strings"
 )
 
-const version = "0.1.8"
+const version = "0.1.9"
 
 var exitCode int
 
@@ -32,6 +33,8 @@ func usage() {
   e.cat --tty -l -p <p>            auto-stabilize incoming shell
   e.cat -X <password> ...          encrypt traffic (AES-256-GCM)
   e.cat --web ...                  mask traffic as HTTP
+  e.cat --ssl ...                  TLS/SSL encryption
+  e.cat --proxy ...                proxy support (HTTP, SOCKS4, SOCKS5)
   e.cat --up                         update from GitHub repository
 
 flags:
@@ -40,6 +43,8 @@ flags:
   -X <password> --web --http
   --broker --chat --tty --pty --no-pty --shell PATH
   --json --open-only --min-rate N --max-rate N
+  --ssl --ssl-cert --ssl-key --ssl-ca --ssl-verify --ssl-servername --ssl-ciphers --ssl-alpn
+  --proxy --proxy-type --proxy-auth
   --up --help --version
 clusters: -lvnp4444, -zv host 80 (flags before/after positionals)`)
 }
@@ -87,6 +92,22 @@ func main() {
 	encLong := fs.String("encrypt", "", "encrypt traffic with password (AES-256-GCM)")
 	web := fs.Bool("web", false, "mask traffic as HTTP")
 	webLong := fs.Bool("http", false, "mask traffic as HTTP (alias)")
+
+	// TLS/SSL flags
+	ssl := fs.Bool("ssl", false, "enable TLS/SSL")
+	sslCert := fs.String("ssl-cert", "", "SSL certificate file (PEM)")
+	sslKey := fs.String("ssl-key", "", "SSL private key file (PEM)")
+	sslCA := fs.String("ssl-ca", "", "SSL CA certificate file (PEM)")
+	sslVerify := fs.Bool("ssl-verify", true, "verify peer certificate (client)")
+	sslServerName := fs.String("ssl-servername", "", "SNI server name (client)")
+	sslCiphers := fs.String("ssl-ciphers", "", "cipher suite list (comma-separated)")
+	sslALPN := fs.String("ssl-alpn", "", "ALPN protocols (comma-separated)")
+
+	// Proxy flags
+	proxy := fs.String("proxy", "", "proxy address (host:port)")
+	proxyType := fs.String("proxy-type", "http", "proxy type: http, socks4, socks5")
+	proxyAuth := fs.String("proxy-auth", "", "proxy authentication (user:pass)")
+
 	if err := fs.Parse(expanded); err != nil {
 		setExit(2)
 		return
@@ -152,6 +173,31 @@ func main() {
 		}
 	}
 
+	// Build TLS config
+	tlsCfg := TLSConfig{
+		CertFile:   *sslCert,
+		KeyFile:    *sslKey,
+		CAFile:     *sslCA,
+		Insecure:   !*sslVerify,
+		ServerName: *sslServerName,
+		Ciphers:    *sslCiphers,
+		ALPN:       *sslALPN,
+	}
+
+	// Build proxy config
+	proxyCfg := ProxyConfig{}
+	if *proxy != "" {
+		proxyCfg.Address = *proxy
+		proxyCfg.Type = *proxyType
+		if *proxyAuth != "" {
+			parts := strings.SplitN(*proxyAuth, ":", 2)
+			proxyCfg.Username = parts[0]
+			if len(parts) > 1 {
+				proxyCfg.Password = parts[1]
+			}
+		}
+	}
+
 	switch {
 	case *z:
 		scanPorts(pos, timeout, *v, *jsonOut, *openOnly, *minRate, *maxRate)
@@ -159,14 +205,14 @@ func main() {
 		startForward(port, *fwd, *v)
 	case *l:
 		ptyOn := *ptyFlg && !*noPty
-		startListener(host, port, network, *v, *eCmd, *cCmd, *tty, ptyOn, *shellPath, brokerOn, *iFile, *oFile, *src, *quit, password, webMask)
+		startListener(host, port, network, *v, *eCmd, *cCmd, *tty, ptyOn, *shellPath, brokerOn, *iFile, *oFile, *src, *quit, password, webMask, *ssl, tlsCfg)
 	default:
 		if host == "" || (port == 0 && network != "unix") {
 			warn("usage: e.cat [-lvnpuzw] <host> <port> | e.cat -l [-p port> | e.cat --help")
 			setExit(2)
 			return
 		}
-		runClient(network, host, port, timeout, *v, *iFile, *oFile, *eCmd, *cCmd, *src, password, webMask)
+		runClient(network, host, port, timeout, *v, *iFile, *oFile, *eCmd, *cCmd, *src, password, webMask, *ssl, tlsCfg, proxyCfg)
 	}
 	os.Exit(exitCode)
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net"
@@ -9,7 +10,7 @@ import (
 	"time"
 )
 
-func runClient(network, host string, port int, timeout time.Duration, verbose bool, iFile, oFile, eCmd, cCmd, src, password string, web bool) {
+func runClient(network, host string, port int, timeout time.Duration, verbose bool, iFile, oFile, eCmd, cCmd, src, password string, web bool, useSSL bool, tlsCfg TLSConfig, proxyCfg ProxyConfig) {
 	addr := host
 	if network != "unix" {
 		addr = net.JoinHostPort(host, strconv.Itoa(port))
@@ -19,17 +20,47 @@ func runClient(network, host string, port int, timeout time.Duration, verbose bo
 		d = 10 * time.Second
 	}
 	start := time.Now()
-	dialer := net.Dialer{Timeout: d}
-	if src != "" {
-		if ta, err := net.ResolveTCPAddr("tcp", src+":0"); err == nil {
-			dialer.LocalAddr = ta
+
+	var conn net.Conn
+	var err error
+
+	if proxyCfg.Address != "" && network == "tcp" {
+		conn, err = dialWithProxy(network, addr, proxyCfg, d)
+	} else {
+		dialer := net.Dialer{Timeout: d}
+		if src != "" {
+			if ta, err := net.ResolveTCPAddr("tcp", src+":0"); err == nil {
+				dialer.LocalAddr = ta
+			}
 		}
+		conn, err = dialer.Dial(network, addr)
 	}
-	conn, err := dialer.Dial(network, addr)
 	if err != nil {
 		errp("e.cat: connect %s: %v", addr, err)
 		return
 	}
+
+	// Apply TLS if requested
+	if useSSL && network != "unix" {
+		tlsConfig, err := loadTLSConfig(tlsCfg, false)
+		if err != nil {
+			errp("e.cat: TLS config: %v", err)
+			conn.Close()
+			return
+		}
+		tlsConn := tls.Client(conn, tlsConfig)
+		if err := tlsConn.Handshake(); err != nil {
+			errp("e.cat: TLS handshake: %v", err)
+			conn.Close()
+			return
+		}
+		conn = tlsConn
+		if verbose {
+			state := tlsConn.ConnectionState()
+			info("e.cat: TLS %s, cipher: %s", state.Version, tls.CipherSuiteName(state.CipherSuite))
+		}
+	}
+
 	if verbose {
 		info("e.cat: connected to %s in %v", addr, time.Since(start).Round(time.Millisecond))
 	}
