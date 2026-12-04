@@ -52,7 +52,7 @@ jobs:
           [ -n "$EXT" ] && name="${name}${EXT}"
           go build -trimpath \
             -ldflags="-s -w -X main.commit=$(git rev-parse --short HEAD)" \
-            -o "$name" .
+            -o "$name" ./cmd/e.cat
           echo "artifact=$name" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
