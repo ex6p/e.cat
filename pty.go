@@ -406,6 +406,9 @@ func interactiveUpload(s *netShell, conn net.Conn, execMode bool, args []string)
 		const line = 120
 		total := int64(len(data))
 		var sent int64
+		if len(b64) == 0 {
+			printProgress(0, 0, "upload")
+		}
 		for i := 0; i < len(b64); i += line {
 			end := i + line
 			if end > len(b64) {
