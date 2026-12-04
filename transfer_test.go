@@ -20,29 +20,40 @@ func fakeRemote(conn net.Conn, remoteFile string, remoteData []byte) {
 		}
 		cmd := strings.TrimSpace(line)
 		switch {
-		case strings.HasPrefix(cmd, "echo START_") && strings.Contains(cmd, "echo END_"):
-			// download: one combined command line -> emit START, base64, END
-			parts := strings.Split(cmd, ";")
+		// download: echo START && base64 file && echo END
+		case strings.HasPrefix(cmd, "echo START_") && strings.Contains(cmd, "&& base64") && strings.Contains(cmd, "echo END_"):
+			parts := strings.Split(cmd, "&&")
 			startTok := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(parts[0]), "echo "))
-			endTok := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(parts[len(parts)-1]), "echo "))
+			endTok := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(parts[2]), "echo "))
 			conn.Write([]byte("\n" + startTok + "\n"))
 			conn.Write([]byte(base64.StdEncoding.EncodeToString(remoteData)))
 			conn.Write([]byte("\n" + endTok + "\n"))
-		case strings.HasPrefix(cmd, "base64 -d > "):
-			// upload: read base64 lines until EOF (0x04), then the DONE echo
+		// upload: heredoc cat > file.b64 << 'ECAT_EOF' ... ECAT_EOF then base64 -d < file.b64 > file
+		case strings.HasPrefix(cmd, "cat > ") && strings.HasSuffix(cmd, "<< 'ECAT_EOF'"):
 			var b strings.Builder
 			for {
 				l, err := r.ReadString('\n')
 				if err != nil {
 					return
 				}
-				if strings.Contains(l, "\x04") {
+				if strings.Contains(l, "ECAT_EOF") {
 					break
 				}
 				b.WriteString(strings.TrimSpace(l))
 			}
+			// Read the base64 -d command
+			for {
+				l, err := r.ReadString('\n')
+				if err != nil {
+					return
+				}
+				if strings.Contains(l, "base64 -d") {
+					break
+				}
+			}
 			data, _ := base64.StdEncoding.DecodeString(b.String())
 			os.WriteFile(remoteFile, data, 0644)
+			// Read the DONE echo
 			dl, err := r.ReadString('\n')
 			if err != nil {
 				return

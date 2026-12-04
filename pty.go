@@ -366,7 +366,8 @@ func interactiveInject(s *netShell, conn net.Conn, execMode bool) {
 
 	go func() {
 		remoteWrite(s, conn, "rm -f "+remote+"\n")
-		remoteWrite(s, conn, "base64 -d > "+remote+"\n")
+		// Use heredoc for portable base64 decode
+		remoteWrite(s, conn, "cat > '"+remote+".b64' << 'ECAT_EOF'\n")
 		for i := 0; i < len(b64); i += line {
 			end := i + line
 			if end > len(b64) {
@@ -376,8 +377,9 @@ func interactiveInject(s *netShell, conn net.Conn, execMode bool) {
 			sent = int64(end)
 			printProgress(sent, total, "inject")
 		}
-		remoteWrite(s, conn, "\x04\n")
-		remoteWrite(s, conn, "chmod +x "+remote+" && echo "+done+"\n")
+		remoteWrite(s, conn, "ECAT_EOF\n")
+		remoteWrite(s, conn, "base64 -d < '"+remote+".b64' > '"+remote+"' && rm -f '"+remote+".b64' && chmod +x '"+remote+"'\n")
+		remoteWrite(s, conn, "echo "+done+"\n")
 	}()
 	if _, ok := waitMarker(s, conn, done, 300*time.Second, nil); ok {
 		fmt.Println()
@@ -408,7 +410,8 @@ func interactiveUpload(s *netShell, conn net.Conn, execMode bool, args []string)
 	done := "DONE_" + token
 
 	go func() {
-		remoteWrite(s, conn, "base64 -d > '"+remote+"'\n")
+		// Use heredoc for portable base64 decode (works in bash, fish, zsh, sh)
+		remoteWrite(s, conn, "cat > '"+remote+".b64' << 'ECAT_EOF'\n")
 		const line = 120
 		total := int64(len(data))
 		var sent int64
@@ -427,8 +430,8 @@ func interactiveUpload(s *netShell, conn net.Conn, execMode bool, args []string)
 			}
 			printProgress(sent, total, "upload")
 		}
-		fmt.Println()
-		remoteWrite(s, conn, "\x04\n")
+		remoteWrite(s, conn, "ECAT_EOF\n")
+		remoteWrite(s, conn, "base64 -d < '"+remote+".b64' > '"+remote+"' && rm -f '"+remote+".b64'\n")
 		remoteWrite(s, conn, "echo "+done+"\n")
 	}()
 	if _, ok := waitMarker(s, conn, done, 120*time.Second, nil); ok {
@@ -452,7 +455,8 @@ func interactiveDownload(s *netShell, conn net.Conn, execMode bool, args []strin
 	start := "START_" + token
 	end := "END_" + token
 
-	if err := remoteWrite(s, conn, "echo "+start+"; base64 '"+remote+"'; echo "+end+"\n"); err != nil {
+	// Portable: base64 outputs to stdout, capture between markers
+	if err := remoteWrite(s, conn, "echo "+start+" && base64 '"+remote+"' && echo "+end+"\n"); err != nil {
 		errp("download: %v", err)
 		return
 	}
