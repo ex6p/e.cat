@@ -4,12 +4,10 @@ package pty
 
 import (
 	"net"
-
-	"ecat/internal/exec"
 )
 
 func RunExecPTY(c net.Conn, shell string) {
-	cmd := exec.PtyCmd(shell)
+	cmd := PtyCmd(shell)
 	if cmd == nil {
 		exec.RunExecPlain(c, shell, "")
 		return

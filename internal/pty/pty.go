@@ -488,8 +488,8 @@ func CmdShellAttach(id int) {
 		fmt.Print(s.Buf.String())
 		log.Info("shell sh%d already closed.", id)
 		return
-	}
-	AttachConn(s.Conn, id, s.ExecMode, nil)
+}
+AttachConn(s.Conn, id, s.ExecMode, nil)
 }
 
 func RunExecPlain(conn net.Conn, eCmd, cCmd string) {
