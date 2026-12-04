@@ -6,7 +6,7 @@ COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null)
 all: build
 
 build:
-	go build -trimpath -ldflags="-s -w -X main.commit=$(COMMIT)" -o $(BINARY) .
+	go build -trimpath -ldflags="-s -w -X main.commit=$(COMMIT)" -o $(BINARY) ./cmd/e.cat
 
 clean:
 	rm -f $(BINARY)

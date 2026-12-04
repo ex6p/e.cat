@@ -224,7 +224,8 @@ build_from_source() {
   work=$script_dir
   tmp=""
 
-  if [ ! -f "$script_dir/go.mod" ] || [ ! -f "$script_dir/Makefile" ]; then
+  # Go up to project root if running from scripts/
+  if [ ! -f "$script_dir/../go.mod" ] || [ ! -f "$script_dir/../Makefile" ]; then
     log "source not found next to installer, downloading GitHub repository"
     tmp=$(mktemp -d)
     # Cleanup temp dir on exit
@@ -233,6 +234,8 @@ build_from_source() {
     tar -C "$tmp" -xzf "$tmp/src.tar.gz"
     work=$(find "$tmp" -maxdepth 1 -type d -name 'e.cat-*' | head -n1)
     [ -n "$work" ] || work=$tmp
+  else
+    work="$script_dir/.."
   fi
 
   cd "$work"
