@@ -23,7 +23,7 @@ type CommitInfo struct {
 }
 
 func HttpClient() *http.Client {
-	return &http.Client{Timeout: 30 * time.Second}
+	return &http.Client{Timeout: 120 * time.Second}
 }
 
 func Fetch(url string) ([]byte, error) {
@@ -36,6 +36,22 @@ func Fetch(url string) ([]byte, error) {
 		return nil, fmt.Errorf("HTTP %s", resp.Status)
 	}
 	return io.ReadAll(resp.Body)
+}
+
+func FetchWithRetry(url string, maxRetries int) ([]byte, error) {
+	var lastErr error
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		data, err := Fetch(url)
+		if err == nil {
+			return data, nil
+		}
+		lastErr = err
+		if attempt < maxRetries {
+			log.Warn("download attempt %d failed: %v, retrying...", attempt, err)
+			time.Sleep(time.Duration(attempt) * 2 * time.Second)
+		}
+	}
+	return nil, fmt.Errorf("after %d attempts: %v", maxRetries, lastErr)
 }
 
 func LatestCommit() (string, error) {
@@ -184,7 +200,7 @@ func RunUpdate() {
 	defer os.RemoveAll(src)
 
 	log.Info("downloading source")
-	data, err := Fetch("https://github.com/ex6p/e.cat/archive/refs/heads/main.tar.gz")
+	data, err := FetchWithRetry("https://github.com/ex6p/e.cat/archive/refs/heads/main.tar.gz", 3)
 	if err != nil {
 		log.Warn("download: %v", err)
 		log.SetExit(1)

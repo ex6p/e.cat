@@ -389,14 +389,16 @@ func InteractiveInject(s *conn.NetShell, c net.Conn, execMode bool) {
 		RemoteWrite(s, c, "ECAT_EOF\n")
 		RemoteWrite(s, c, "base64 -d < '"+remote+".b64' > '"+remote+"' && rm -f '"+remote+".b64' && chmod +x '"+remote+"'\n")
 		RemoteWrite(s, c, "echo "+done+"\n")
+		if _, ok := WaitMarker(s, c, done, 300*time.Second, nil); ok {
+			fmt.Printf("\r\n%sinject: e.cat loaded into RAM at %s%s\r\n", log.CGreen, remote, log.CReset)
+			fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
+		} else {
+			fmt.Printf("\r\n%sinject: timed out waiting for remote%s\r\n", log.CYel, log.CReset)
+			fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
+		}
 	}()
-	if _, ok := WaitMarker(s, c, done, 300*time.Second, nil); ok {
-		fmt.Println()
-		log.Info("inject: e.cat loaded into RAM at %s", remote)
-	} else {
-		fmt.Println()
-		log.Warn("inject: timed out waiting for remote")
-	}
+	fmt.Printf("\r\ninject: sending... (background, will notify on completion)\r\n")
+	fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
 }
 
 func InteractiveUpload(s *conn.NetShell, c net.Conn, execMode bool, args []string) {
@@ -442,12 +444,16 @@ func InteractiveUpload(s *conn.NetShell, c net.Conn, execMode bool, args []strin
 		RemoteWrite(s, c, "ECAT_EOF\n")
 		RemoteWrite(s, c, "base64 -d < '"+remote+".b64' > '"+remote+"' && rm -f '"+remote+".b64'\n")
 		RemoteWrite(s, c, "echo "+done+"\n")
+		if _, ok := WaitMarker(s, c, done, 120*time.Second, nil); ok {
+			fmt.Printf("\r\n%supload: %s -> %s (%d bytes)%s\r\n", log.CGreen, local, remote, len(data), log.CReset)
+			fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
+		} else {
+			fmt.Printf("\r\n%supload: timed out waiting for remote%s\r\n", log.CYel, log.CReset)
+			fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
+		}
 	}()
-	if _, ok := WaitMarker(s, c, done, 120*time.Second, nil); ok {
-		log.Info("upload: %s -> %s (%d bytes)", local, remote, len(data))
-	} else {
-		log.Warn("upload: timed out waiting for remote")
-	}
+	fmt.Printf("\r\nupload: sending... (background, will notify on completion)\r\n")
+	fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
 }
 
 func InteractiveDownload(s *conn.NetShell, c net.Conn, execMode bool, args []string) {
