@@ -1,6 +1,6 @@
 //go:build linux
 
-package main
+package pty
 
 import (
 	"io"
@@ -10,20 +10,22 @@ import (
 	"strconv"
 	"syscall"
 	"unsafe"
+
+	"ecat/internal/args"
 )
 
 const (
-	tiocgptn   = 0x80045430
-	tiocsptlck = 0x40045431
-	tiocgwinsz = 0x5413
-	tiocswinsz = 0x5414
+	Tiocgptn   = 0x80045430
+	Tiocsptlck = 0x40045431
+	Tiocgwinsz = 0x5413
+	Tiocswinsz = 0x5414
 )
 
-type winsize struct {
+type WinSize struct {
 	Row, Col, X, Y uint16
 }
 
-func ioctlPtr(fd, req uintptr, arg unsafe.Pointer) error {
+func IoctlPtr(fd, req uintptr, arg unsafe.Pointer) error {
 	_, _, e := syscall.Syscall(syscall.SYS_IOCTL, fd, req, uintptr(arg))
 	if e != 0 {
 		return e
@@ -31,18 +33,18 @@ func ioctlPtr(fd, req uintptr, arg unsafe.Pointer) error {
 	return nil
 }
 
-func openPTY() (*os.File, *os.File, error) {
+func OpenPTY() (*os.File, *os.File, error) {
 	m, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY, 0)
 	if err != nil {
 		return nil, nil, err
 	}
 	var unlock int32
-	if err := ioctlPtr(m.Fd(), tiocsptlck, unsafe.Pointer(&unlock)); err != nil {
+	if err := IoctlPtr(m.Fd(), Tiocsptlck, unsafe.Pointer(&unlock)); err != nil {
 		m.Close()
 		return nil, nil, err
 	}
 	var n uint32
-	if err := ioctlPtr(m.Fd(), tiocgptn, unsafe.Pointer(&n)); err != nil {
+	if err := IoctlPtr(m.Fd(), Tiocgptn, unsafe.Pointer(&n)); err != nil {
 		m.Close()
 		return nil, nil, err
 	}
@@ -51,30 +53,21 @@ func openPTY() (*os.File, *os.File, error) {
 		m.Close()
 		return nil, nil, err
 	}
-	var ws winsize
-	if err := ioctlPtr(os.Stdin.Fd(), tiocgwinsz, unsafe.Pointer(&ws)); err == nil {
-		ioctlPtr(m.Fd(), tiocswinsz, unsafe.Pointer(&ws))
+	var ws WinSize
+	if err := IoctlPtr(os.Stdin.Fd(), Tiocgwinsz, unsafe.Pointer(&ws)); err == nil {
+		IoctlPtr(m.Fd(), Tiocswinsz, unsafe.Pointer(&ws))
 	}
 	return m, s, nil
 }
 
-func termSize() (int, int) {
-	var ws winsize
-	if err := ioctlPtr(os.Stdin.Fd(), tiocgwinsz, unsafe.Pointer(&ws)); err == nil && ws.Col > 0 && ws.Row > 0 {
-		return int(ws.Row), int(ws.Col)
-	}
-	return 24, 80
-}
-
-// runExecPTY spawns shell inside a real PTY and bridges it to conn.
-func runExecPTY(conn net.Conn, shell string) {
-	m, s, err := openPTY()
-	if err != nil {
-		os.Stderr.WriteString("e.cat: warning: native PTY unavailable (" + err.Error() + "); using plain shell\n")
-		runExecPlain(conn, shell, "")
-		return
-	}
-	parts := parseCmd(shell)
+func RunExecPTY(c net.Conn, shell string) {
+	m, s, err := OpenPTY()
+		if err != nil {
+			os.Stderr.WriteString("e.cat: warning: native PTY unavailable (" + err.Error() + "); using plain shell\n")
+			RunExecPlain(c, shell, "")
+			return
+		}
+		parts := args.ParseCmd(shell)
 	if len(parts) == 0 {
 		m.Close()
 		s.Close()
@@ -93,14 +86,14 @@ func runExecPTY(conn net.Conn, shell string) {
 		os.Stderr.WriteString("e.cat: warning: native PTY start failed (" + err.Error() + "); using plain shell\n")
 		m.Close()
 		s.Close()
-		runExecPlain(conn, shell, "")
+		RunExecPlain(c, shell, "")
 		return
 	}
 	s.Close()
 
 	done := make(chan struct{}, 2)
-	go func() { io.Copy(m, conn); done <- struct{}{} }()
-	go func() { io.Copy(conn, m); done <- struct{}{} }()
+	go func() { io.Copy(m, c); done <- struct{}{} }()
+	go func() { io.Copy(c, m); done <- struct{}{} }()
 	<-done
 	if cmd.Process != nil {
 		cmd.Process.Kill()

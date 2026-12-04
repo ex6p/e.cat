@@ -7,52 +7,25 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"ecat/internal/args"
+	"ecat/internal/client"
+	"ecat/internal/crypto"
+	"ecat/internal/forward"
+	"ecat/internal/listener"
+	"ecat/internal/logo"
+	"ecat/internal/log"
+	"ecat/internal/scan"
+	"ecat/internal/update"
 )
 
-const version = "0.1.11"
-
-var exitCode int
-
-func setExit(code int) {
-	if code != 0 {
-		exitCode = code
-	}
-}
-
-func usage() {
-	fmt.Println(`e.cat — native netcat/ncat alternative (stdlib only)
-
-  e.cat <host> <port>              TCP client
-  e.cat -l [-p <port>]             multi-accept listener (port stays open)
-  e.cat -u ...                     UDP mode
-  e.cat -U <socket> -l             unix-socket listener
-  e.cat -z <host> <port|list|range>  zero-I/O port scan (1-1000, 80,443)
-  e.cat -e <cmd> | -c <cmd>        bind/reverse exec on connect
-  e.cat -L <host:port> -l -p <p>   TCP port forwarder
-  e.cat --broker -l -p <p>         chat relay between clients
-  e.cat --tty -l -p <p>            auto-stabilize incoming shell
-  e.cat -X <password> ...          encrypt traffic (AES-256-GCM)
-  e.cat --web ...                  mask traffic as HTTP
-  e.cat --ssl ...                  TLS/SSL encryption
-  e.cat --proxy ...                proxy support (HTTP, SOCKS4, SOCKS5)
-  e.cat --up                         update from GitHub repository
-
-flags:
-  -l -p <port> -u -U -z -w <sec> -v -n -k -s <src>
-  -4 -6 -N -q -i <file> -o <file> -e <cmd> -c <cmd> -L <host:port>
-  -X <password> --web --http
-  --broker --chat --tty --pty --no-pty --shell PATH
-  --json --open-only --min-rate N --max-rate N
-  --ssl --ssl-cert --ssl-key --ssl-ca --ssl-verify --ssl-servername --ssl-ciphers --ssl-alpn
-  --proxy --proxy-type --proxy-auth
-  --up --help --version
-clusters: -lvnp4444, -zv host 80 (flags before/after positionals)`)
-}
+const Version = "0.1.12"
 
 func main() {
-	printLogo()
-	args := extractRedirects(os.Args[1:])
-	expanded := reorderArgs(expandShortFlags(args))
+	logo.PrintLogo()
+	log.Version = Version
+	rawArgs := args.ExtractRedirects(os.Args[1:])
+	expanded := args.ReorderArgs(args.ExpandShortFlags(rawArgs))
 
 	fs := flag.NewFlagSet("e.cat", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -109,19 +82,19 @@ func main() {
 	proxyAuth := fs.String("proxy-auth", "", "proxy authentication (user:pass)")
 
 	if err := fs.Parse(expanded); err != nil {
-		setExit(2)
+		log.SetExit(2)
 		return
 	}
 	if *help {
-		usage()
+		Usage()
 		return
 	}
 	if *showVer {
-		fmt.Printf("e.cat %s\n", version)
+		fmt.Printf("e.cat %s\n", Version)
 		return
 	}
 	if *up {
-		runUpdate()
+		update.RunUpdate()
 		return
 	}
 	_ = n
@@ -135,7 +108,7 @@ func main() {
 	brokerOn := *broker || *chat
 	pos := fs.Args()
 
-	timeout := duration(*w)
+	timeout := args.Duration(*w)
 	network := "tcp"
 	if *u {
 		network = "udp"
@@ -174,7 +147,7 @@ func main() {
 	}
 
 	// Build TLS config
-	tlsCfg := TLSConfig{
+	tlsCfg := crypto.TLSConfig{
 		CertFile:   *sslCert,
 		KeyFile:    *sslKey,
 		CAFile:     *sslCA,
@@ -185,7 +158,7 @@ func main() {
 	}
 
 	// Build proxy config
-	proxyCfg := ProxyConfig{}
+	proxyCfg := crypto.ProxyConfig{}
 	if *proxy != "" {
 		proxyCfg.Address = *proxy
 		proxyCfg.Type = *proxyType
@@ -200,19 +173,49 @@ func main() {
 
 	switch {
 	case *z:
-		scanPorts(pos, timeout, *v, *jsonOut, *openOnly, *minRate, *maxRate)
+		scan.ScanPorts(pos, timeout, *v, *jsonOut, *openOnly, *minRate, *maxRate)
 	case *fwd != "":
-		startForward(port, *fwd, *v)
+		forward.StartForward(port, *fwd, *v)
 	case *l:
 		ptyOn := *ptyFlg && !*noPty
-		startListener(host, port, network, *v, *eCmd, *cCmd, *tty, ptyOn, *shellPath, brokerOn, *iFile, *oFile, *src, *quit, password, webMask, *ssl, tlsCfg)
+		listener.StartListener(host, port, network, *v, *eCmd, *cCmd, *tty, ptyOn, *shellPath, brokerOn, *iFile, *oFile, *src, *quit, password, webMask, *ssl, tlsCfg)
 	default:
 		if host == "" || (port == 0 && network != "unix") {
-			warn("usage: e.cat [-lvnpuzw] <host> <port> | e.cat -l [-p port> | e.cat --help")
-			setExit(2)
+			log.Warn("usage: e.cat [-lvnpuzw] <host> <port> | e.cat -l [-p port> | e.cat --help")
+			log.SetExit(2)
 			return
 		}
-		runClient(network, host, port, timeout, *v, *iFile, *oFile, *eCmd, *cCmd, *src, password, webMask, *ssl, tlsCfg, proxyCfg)
+		client.RunClient(network, host, port, timeout, *v, *iFile, *oFile, *eCmd, *cCmd, *src, password, webMask, *ssl, tlsCfg, proxyCfg)
 	}
-	os.Exit(exitCode)
+	os.Exit(log.ExitCode)
+}
+
+func Usage() {
+	fmt.Println(`e.cat — native netcat/ncat alternative (stdlib only)
+
+  e.cat <host> <port>              TCP client
+  e.cat -l [-p <port>]             multi-accept listener (port stays open)
+  e.cat -u ...                     UDP mode
+  e.cat -U <socket> -l             unix-socket listener
+  e.cat -z <host> <port|list|range>  zero-I/O port scan (1-1000, 80,443)
+  e.cat -e <cmd> | -c <cmd>        bind/reverse exec on connect
+  e.cat -L <host:port> -l -p <p>   TCP port forwarder
+  e.cat --broker -l -p <p>         chat relay between clients
+  e.cat --tty -l -p <p>            auto-stabilize incoming shell
+  e.cat -X <password> ...          encrypt traffic (AES-256-GCM)
+  e.cat --web ...                  mask traffic as HTTP
+  e.cat --ssl ...                  TLS/SSL encryption
+  e.cat --proxy ...                proxy support (HTTP, SOCKS4, SOCKS5)
+  e.cat --up                         update from GitHub repository
+
+flags:
+  -l -p <port> -u -U -z -w <sec> -v -n -k -s <src>
+  -4 -6 -N -q -i <file> -o <file> -e <cmd> -c <cmd> -L <host:port>
+  -X <password> --web --http
+  --broker --chat --tty --pty --no-pty --shell PATH
+  --json --open-only --min-rate N --max-rate N
+  --ssl --ssl-cert --ssl-key --ssl-ca --ssl-verify --ssl-servername --ssl-ciphers --ssl-alpn
+  --proxy --proxy-type --proxy-auth
+  --up --help --version
+clusters: -lvnp4444, -zv host 80 (flags before/after positionals)`)
 }

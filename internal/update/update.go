@@ -1,4 +1,4 @@
-package main
+package update
 
 import (
 	"archive/tar"
@@ -12,20 +12,22 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"ecat/internal/log"
 )
 
-var commit = "unknown"
+var Commit = "unknown"
 
-type commitInfo struct {
+type CommitInfo struct {
 	SHA string `json:"sha"`
 }
 
-func httpClient() *http.Client {
+func HttpClient() *http.Client {
 	return &http.Client{Timeout: 30 * time.Second}
 }
 
-func fetch(url string) ([]byte, error) {
-	resp, err := httpClient().Get(url)
+func Fetch(url string) ([]byte, error) {
+	resp, err := HttpClient().Get(url)
 	if err != nil {
 		return nil, err
 	}
@@ -36,12 +38,12 @@ func fetch(url string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-func latestCommit() (string, error) {
-	data, err := fetch("https://api.github.com/repos/ex6p/e.cat/commits/main")
+func LatestCommit() (string, error) {
+	data, err := Fetch("https://api.github.com/repos/ex6p/e.cat/commits/main")
 	if err != nil {
 		return "", err
 	}
-	var info commitInfo
+	var info CommitInfo
 	if err := json.Unmarshal(data, &info); err != nil {
 		return "", err
 	}
@@ -51,7 +53,7 @@ func latestCommit() (string, error) {
 	return info.SHA, nil
 }
 
-func extractTarGz(data []byte, dir string) error {
+func ExtractTarGz(data []byte, dir string) error {
 	gz, err := gzip.NewReader(strings.NewReader(string(data)))
 	if err != nil {
 		return err
@@ -92,7 +94,7 @@ func extractTarGz(data []byte, dir string) error {
 	}
 }
 
-func findRoot(dir string) string {
+func FindRoot(dir string) string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return dir
@@ -105,7 +107,7 @@ func findRoot(dir string) string {
 	return dir
 }
 
-func installBinary(src, dst string) error {
+func InstallBinary(src, dst string) error {
 	dir := filepath.Dir(dst)
 	tmp, err := os.CreateTemp(dir, ".e.cat-update-*")
 	if err != nil {
@@ -133,24 +135,24 @@ func installBinary(src, dst string) error {
 	return os.Rename(tmpName, dst)
 }
 
-func runUpdate() {
-	info("current: e.cat %s commit %s", version, commit)
-	sha, err := latestCommit()
+func RunUpdate() {
+	log.Info("current: e.cat %s commit %s", log.Version, Commit)
+	sha, err := LatestCommit()
 	if err != nil {
-		warn("update check failed: %v", err)
-		setExit(1)
+		log.Warn("update check failed: %v", err)
+		log.SetExit(1)
 		return
 	}
-	if commit == sha {
-		info("already up to date: %s", sha)
+	if Commit == sha {
+		log.Info("already up to date: %s", sha)
 		return
 	}
-	info("update available: %s -> %s", commit, sha)
+	log.Info("update available: %s -> %s", Commit, sha)
 
 	exe, err := os.Executable()
 	if err != nil {
-		warn("cannot find executable: %v", err)
-		setExit(1)
+		log.Warn("cannot find executable: %v", err)
+		log.SetExit(1)
 		return
 	}
 	exe, _ = filepath.EvalSymlinks(exe)
@@ -158,8 +160,8 @@ func runUpdate() {
 
 	tmp, err := os.CreateTemp(dir, ".e.cat-update-*")
 	if err != nil {
-		warn("cannot write to %s: %v", dir, err)
-		setExit(1)
+		log.Warn("cannot write to %s: %v", dir, err)
+		log.SetExit(1)
 		return
 	}
 	tmpName := tmp.Name()
@@ -168,47 +170,47 @@ func runUpdate() {
 
 	src, err := os.MkdirTemp("", "ecat-src-")
 	if err != nil {
-		warn("temp dir: %v", err)
-		setExit(1)
+		log.Warn("temp dir: %v", err)
+		log.SetExit(1)
 		return
 	}
 	defer os.RemoveAll(src)
 
-	info("downloading source")
-	data, err := fetch("https://github.com/ex6p/e.cat/archive/refs/heads/main.tar.gz")
+	log.Info("downloading source")
+	data, err := Fetch("https://github.com/ex6p/e.cat/archive/refs/heads/main.tar.gz")
 	if err != nil {
-		warn("download: %v", err)
-		setExit(1)
+		log.Warn("download: %v", err)
+		log.SetExit(1)
 		return
 	}
-	if err := extractTarGz(data, src); err != nil {
-		warn("extract: %v", err)
-		setExit(1)
+	if err := ExtractTarGz(data, src); err != nil {
+		log.Warn("extract: %v", err)
+		log.SetExit(1)
 		return
 	}
-	root := findRoot(src)
+	root := FindRoot(src)
 
 	if _, err := exec.LookPath("go"); err != nil {
-		warn("Go is required to build the update")
-		setExit(1)
+		log.Warn("Go is required to build the update")
+		log.SetExit(1)
 		return
 	}
 
-	info("building update")
+	log.Info("building update")
 	cmd := exec.Command("go", "build", "-trimpath", "-ldflags", "-s -w -X main.commit="+sha, "-o", tmpName, ".")
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		warn("build failed: %v\n%s", err, out)
+		log.Warn("build failed: %v\n%s", err, out)
 		os.Remove(tmpName)
-		setExit(1)
+		log.SetExit(1)
 		return
 	}
 	if err := os.Chmod(tmpName, 0755); err != nil {
-		warn("chmod: %v", err)
+		log.Warn("chmod: %v", err)
 		os.Remove(tmpName)
-		setExit(1)
+		log.SetExit(1)
 		return
 	}
 
@@ -239,16 +241,16 @@ func runUpdate() {
 
 	failed := false
 	for _, target := range targets {
-		if err := installBinary(tmpName, target); err != nil {
-			warn("update %s: %v", target, err)
+		if err := InstallBinary(tmpName, target); err != nil {
+			log.Warn("update %s: %v", target, err)
 			failed = true
 			continue
 		}
-		info("updated: %s", target)
+		log.Info("updated: %s", target)
 	}
 	os.Remove(tmpName)
 	if failed {
-		setExit(1)
+		log.SetExit(1)
 	}
-	info("updated to %s", sha)
+	log.Info("updated to %s", sha)
 }

@@ -1,4 +1,4 @@
-package main
+package pty_test
 
 import (
 	"bufio"
@@ -8,9 +8,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"ecat/internal/pty"
 )
 
-// fakeRemote emulates a POSIX shell on the far end of conn.
 func fakeRemote(conn net.Conn, remoteFile string, remoteData []byte) {
 	r := bufio.NewReader(conn)
 	for {
@@ -20,7 +21,6 @@ func fakeRemote(conn net.Conn, remoteFile string, remoteData []byte) {
 		}
 		cmd := strings.TrimSpace(line)
 		switch {
-		// download: echo START && base64 file && echo END
 		case strings.HasPrefix(cmd, "echo START_") && strings.Contains(cmd, "&& base64") && strings.Contains(cmd, "echo END_"):
 			parts := strings.Split(cmd, "&&")
 			startTok := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(parts[0]), "echo "))
@@ -28,7 +28,6 @@ func fakeRemote(conn net.Conn, remoteFile string, remoteData []byte) {
 			conn.Write([]byte("\n" + startTok + "\n"))
 			conn.Write([]byte(base64.StdEncoding.EncodeToString(remoteData)))
 			conn.Write([]byte("\n" + endTok + "\n"))
-		// upload: heredoc cat > file.b64 << 'ECAT_EOF' ... ECAT_EOF then base64 -d < file.b64 > file
 		case strings.HasPrefix(cmd, "cat > ") && strings.HasSuffix(cmd, "<< 'ECAT_EOF'"):
 			var b strings.Builder
 			for {
@@ -41,7 +40,6 @@ func fakeRemote(conn net.Conn, remoteFile string, remoteData []byte) {
 				}
 				b.WriteString(strings.TrimSpace(l))
 			}
-			// Read the base64 -d command
 			for {
 				l, err := r.ReadString('\n')
 				if err != nil {
@@ -53,7 +51,6 @@ func fakeRemote(conn net.Conn, remoteFile string, remoteData []byte) {
 			}
 			data, _ := base64.StdEncoding.DecodeString(b.String())
 			os.WriteFile(remoteFile, data, 0644)
-			// Read the DONE echo
 			dl, err := r.ReadString('\n')
 			if err != nil {
 				return
@@ -77,7 +74,7 @@ func TestDownload(t *testing.T) {
 	os.Remove(local)
 	done := make(chan struct{})
 	go func() {
-		interactiveDownload(nil, c, false, []string{"/whatever", local})
+		pty.InteractiveDownload(nil, c, false, []string{"/whatever", local})
 		close(done)
 	}()
 	select {
@@ -106,7 +103,7 @@ func TestUpload(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		interactiveUpload(nil, c, false, []string{local, remoteFile})
+		pty.InteractiveUpload(nil, c, false, []string{local, remoteFile})
 		close(done)
 	}()
 	select {

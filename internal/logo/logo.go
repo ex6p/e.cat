@@ -1,8 +1,8 @@
-package main
+package logo
 
 import "fmt"
 
-func printLogo() {
+func PrintLogo() {
 	lines := []string{
 		"                _   ",
 		" ___   ___ ___| |_ ",

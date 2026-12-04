@@ -1,18 +1,20 @@
-package main
+package exec
 
 import (
 	"net"
 	"os"
 	"os/exec"
 	"strconv"
-	"time"
+
+	"ecat/internal/pty"
+	"ecat/internal/term"
 )
 
-var shellNames = []string{
+var ShellNames = []string{
 	"sh", "bash", "dash", "zsh", "fish", "ksh", "mksh", "pdksh", "csh", "tcsh",
 }
 
-var interpNames = []string{
+var InterpNames = []string{
 	"python3", "python", "ruby", "perl", "expect", "node", "nodejs", "deno", "bun",
 	"php", "lua", "luajit", "tcl", "wish", "Rscript", "R", "julia", "octave",
 	"elixir", "escript", "erl", "groovy", "jruby", "jython", "nashorn", "graaljs",
@@ -22,7 +24,7 @@ var interpNames = []string{
 	"racket", "rkt", "guile", "gambit", "gsc", "chicken", "csi", "s7", "scheme",
 }
 
-func look(name string) string {
+func Look(name string) string {
 	p, err := exec.LookPath(name)
 	if err != nil {
 		return ""
@@ -30,7 +32,7 @@ func look(name string) string {
 	return p
 }
 
-func shellCandidates(explicit string) []string {
+func ShellCandidates(explicit string) []string {
 	if explicit != "" {
 		return []string{explicit}
 	}
@@ -38,79 +40,58 @@ func shellCandidates(explicit string) []string {
 	if s := os.Getenv("SHELL"); s != "" {
 		out = append(out, s)
 	}
-	for _, s := range shellNames {
+	for _, s := range ShellNames {
 		out = append(out, "/bin/"+s, "/usr/bin/"+s)
 	}
 	return out
 }
 
-func firstShell(explicit string) string {
-	for _, s := range shellCandidates(explicit) {
-		if look(s) != "" {
+func FirstShell(explicit string) string {
+	for _, s := range ShellCandidates(explicit) {
+		if Look(s) != "" {
 			return s
 		}
 	}
 	return "/bin/sh"
 }
 
-func ptyCmd(shell string) *exec.Cmd {
-	if p := look("script"); p != "" {
+func PtyCmd(shell string) *exec.Cmd {
+	if p := Look("script"); p != "" {
 		return exec.Command(p, "-qc", shell, "/dev/null")
 	}
-	if p := look("python3"); p != "" {
+	if p := Look("python3"); p != "" {
 		return exec.Command(p, "-c", "import pty,sys; pty.spawn(sys.argv[1])", shell)
 	}
-	if p := look("python"); p != "" {
+	if p := Look("python"); p != "" {
 		return exec.Command(p, "-c", "import pty,sys; pty.spawn(sys.argv[1])", shell)
 	}
-	if p := look("ruby"); p != "" {
+	if p := Look("ruby"); p != "" {
 		return exec.Command(p, "-e", "require 'pty'; PTY.spawn(ARGV[0]) { |r,w,pid| STDOUT.write(r.read) }", shell)
 	}
-	if p := look("perl"); p != "" {
+	if p := Look("perl"); p != "" {
 		return exec.Command(p, "-e", "use IO::Pty; my $p=IO::Pty->new; my $pid=fork; if($pid==0){$p->login_tty; exec @ARGV;} $p->read(1);", shell)
 	}
-	if p := look("expect"); p != "" {
+	if p := Look("expect"); p != "" {
 		return exec.Command(p, "-c", "spawn "+shell+"; interact")
 	}
 	return exec.Command(shell)
 }
 
-func runExec(conn net.Conn, eCmd, cCmd string, ptyFlg bool, shellPath string) {
+func RunExec(conn net.Conn, eCmd, cCmd string, ptyFlg bool, shellPath string) {
 	if ptyFlg {
-		shell := firstShell(shellPath)
+		shell := FirstShell(shellPath)
 		if cCmd != "" {
 			shell = "/bin/sh -c " + cCmd
 		} else if eCmd != "" {
 			shell = eCmd
 		}
-		runExecPTY(conn, shell)
+		pty.RunExecPTY(conn, shell)
 		return
 	}
-	runExecPlain(conn, eCmd, cCmd)
 }
 
-// runExecPlain runs the command with its stdio wired directly to conn (no PTY).
-func runExecPlain(conn net.Conn, eCmd, cCmd string) {
-	var cmd *exec.Cmd
-	if cCmd != "" {
-		cmd = exec.Command("/bin/sh", "-c", cCmd)
-	} else {
-		parts := parseCmd(eCmd)
-		if len(parts) == 0 {
-			return
-		}
-		cmd = exec.Command(parts[0], parts[1:]...)
-	}
-	cmd.Stdin = conn
-	cmd.Stdout = conn
-	cmd.Stderr = conn
-	if err := cmd.Run(); err != nil {
-		conn.Close()
-	}
-}
-
-func ttyBootstrap() string {
-	rows, cols := termSize()
+func TtyBootstrap() string {
+	rows, cols := term.TermSize()
 	return "export TERM=xterm; stty rows " + strconv.Itoa(rows) + " cols " + strconv.Itoa(cols) + " 2>/dev/null; " +
 		"python3 -c 'import pty;pty.spawn(\"/bin/bash\")' 2>/dev/null || " +
 		"python -c 'import pty;pty.spawn(\"/bin/bash\")' 2>/dev/null || " +
@@ -120,16 +101,4 @@ func ttyBootstrap() string {
 		"script -qc /bin/bash /dev/null 2>/dev/null || " +
 		"busybox script -qc /bin/bash /dev/null 2>/dev/null || " +
 		"/bin/bash 2>/dev/null || /bin/sh\n"
-}
-
-// sendBootstrap sends the pty-upgrade one-liner, then re-applies the real
-// terminal size once the new pty is up (the initial stty runs in the old
-// pty-less shell and is a no-op there).
-func sendBootstrap(conn net.Conn) {
-	conn.Write([]byte(ttyBootstrap()))
-	rows, cols := termSize()
-	go func() {
-		time.Sleep(400 * time.Millisecond)
-		conn.Write([]byte("stty rows " + strconv.Itoa(rows) + " cols " + strconv.Itoa(cols) + "\r"))
-	}()
 }

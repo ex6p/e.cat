@@ -1,25 +1,27 @@
-package main
+package forward
 
 import (
 	"fmt"
 	"io"
 	"net"
 	"sync"
+
+	"ecat/internal/log"
 )
 
-func startForward(port int, target string, verbose bool) {
+func StartForward(port int, target string, verbose bool) {
 	if port == 0 || target == "" {
-		warn("usage: e.cat -L <host:port> -l -p <port>")
-		setExit(2)
+		log.Warn("usage: e.cat -L <host:port> -l -p <port>")
+		log.SetExit(2)
 		return
 	}
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
-		errp("e.cat: forward listen: %v", err)
+		log.Errp("e.cat: forward listen: %v", err)
 		return
 	}
 	if verbose {
-		info("e.cat: forwarding :%d -> %s", port, target)
+		log.Info("e.cat: forwarding :%d -> %s", port, target)
 	}
 	go func() {
 		for {

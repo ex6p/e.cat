@@ -1,4 +1,4 @@
-package main
+package client
 
 import (
 	"crypto/tls"
@@ -8,9 +8,14 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	"ecat/internal/crypto"
+	"ecat/internal/exec"
+	"ecat/internal/log"
+	"ecat/internal/pty"
 )
 
-func runClient(network, host string, port int, timeout time.Duration, verbose bool, iFile, oFile, eCmd, cCmd, src, password string, web bool, useSSL bool, tlsCfg TLSConfig, proxyCfg ProxyConfig) {
+func RunClient(network, host string, port int, timeout time.Duration, verbose bool, iFile, oFile, eCmd, cCmd, src, password string, web bool, useSSL bool, tlsCfg crypto.TLSConfig, proxyCfg crypto.ProxyConfig) {
 	addr := host
 	if network != "unix" {
 		addr = net.JoinHostPort(host, strconv.Itoa(port))
@@ -25,7 +30,7 @@ func runClient(network, host string, port int, timeout time.Duration, verbose bo
 	var err error
 
 	if proxyCfg.Address != "" && network == "tcp" {
-		conn, err = dialWithProxy(network, addr, proxyCfg, d)
+		conn, err = crypto.DialWithProxy(network, addr, proxyCfg, d)
 	} else {
 		dialer := net.Dialer{Timeout: d}
 		if src != "" {
@@ -36,51 +41,51 @@ func runClient(network, host string, port int, timeout time.Duration, verbose bo
 		conn, err = dialer.Dial(network, addr)
 	}
 	if err != nil {
-		errp("e.cat: connect %s: %v", addr, err)
+		log.Errp("e.cat: connect %s: %v", addr, err)
 		return
 	}
 
 	// Apply TLS if requested
 	if useSSL && network != "unix" {
-		tlsConfig, err := loadTLSConfig(tlsCfg, false)
+		tlsConfig, err := crypto.LoadTLSConfig(tlsCfg, false)
 		if err != nil {
-			errp("e.cat: TLS config: %v", err)
+			log.Errp("e.cat: TLS config: %v", err)
 			conn.Close()
 			return
 		}
 		tlsConn := tls.Client(conn, tlsConfig)
 		if err := tlsConn.Handshake(); err != nil {
-			errp("e.cat: TLS handshake: %v", err)
+			log.Errp("e.cat: TLS handshake: %v", err)
 			conn.Close()
 			return
 		}
 		conn = tlsConn
 		if verbose {
 			state := tlsConn.ConnectionState()
-			info("e.cat: TLS %s, cipher: %s", state.Version, tls.CipherSuiteName(state.CipherSuite))
+			log.Info("e.cat: TLS %s, cipher: %s", state.Version, tls.CipherSuiteName(state.CipherSuite))
 		}
 	}
 
 	if verbose {
-		info("e.cat: connected to %s in %v", addr, time.Since(start).Round(time.Millisecond))
+		log.Info("e.cat: connected to %s in %v", addr, time.Since(start).Round(time.Millisecond))
 	}
-	logLine("$ e.cat %s %d", host, port)
+	log.LogLine("$ e.cat %s %d", host, port)
 
 	if password != "" || web {
-		wc, werr := wrapConn(conn, password, web)
+		wc, werr := crypto.WrapConn(conn, password, web)
 		if werr != nil {
-			errp("e.cat: %v", werr)
+			log.Errp("e.cat: %v", werr)
 			conn.Close()
 			return
 		}
 		conn = wc
 		if verbose {
-			info("e.cat: transport wrapped (crypt=%v web=%v)", password != "", web)
+			log.Info("e.cat: transport wrapped (crypt=%v web=%v)", password != "", web)
 		}
 	}
 
 	if eCmd != "" || cCmd != "" {
-		runExec(conn, eCmd, cCmd, true, "")
+		exec.RunExec(conn, eCmd, cCmd, true, "")
 		return
 	}
 	if iFile != "" {
@@ -94,7 +99,7 @@ func runClient(network, host string, port int, timeout time.Duration, verbose bo
 				}
 			}()
 		} else {
-			errp("e.cat: -i: %v", ferr)
+			log.Errp("e.cat: -i: %v", ferr)
 		}
 	}
 	var of *os.File
@@ -104,9 +109,9 @@ func runClient(network, host string, port int, timeout time.Duration, verbose bo
 			of = f
 			defer f.Close()
 		} else {
-			errp("e.cat: -o: %v", ferr)
+			log.Errp("e.cat: -o: %v", ferr)
 		}
 	}
-	fmt.Printf("\r\n%sconnected; detach Ctrl+C%s\r\n", cDim, cReset)
-	attachConn(conn, 0, false, of)
+	fmt.Printf("\r\n%sconnected; detach Ctrl+C%s\r\n", log.CDim, log.CReset)
+	pty.AttachConn(conn, 0, false, of)
 }

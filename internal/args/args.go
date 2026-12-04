@@ -1,4 +1,4 @@
-package main
+package args
 
 import (
 	"strconv"
@@ -6,34 +6,34 @@ import (
 	"time"
 )
 
-var valueFlags = map[byte]bool{'p': true, 'w': true, 'e': true, 'c': true, 'i': true, 'o': true, 'L': true, 'X': true}
-var valueLongFlags = map[string]bool{
+var ValueFlags = map[byte]bool{'p': true, 'w': true, 'e': true, 'c': true, 'i': true, 'o': true, 'L': true, 'X': true}
+var ValueLongFlags = map[string]bool{
 	"--min-rate": true, "--max-rate": true, "--encrypt": true, "--shell": true,
 	"--ssl-cert": true, "--ssl-key": true, "--ssl-ca": true, "--ssl-servername": true,
 	"--ssl-ciphers": true, "--ssl-alpn": true,
 	"--proxy": true, "--proxy-type": true, "--proxy-auth": true,
 }
 
-func duration(sec int) time.Duration {
+func Duration(sec int) time.Duration {
 	if sec <= 0 {
 		return 0
 	}
 	return time.Duration(sec) * time.Second
 }
 
-// expandShortFlags expands clustered short flags: -lvnp4444 -> -l -v -n -p 4444
-func expandShortFlags(args []string) []string {
+// ExpandShortFlags expands clustered short flags: -lvnp4444 -> -l -v -n -p 4444
+func ExpandShortFlags(args []string) []string {
 	var out []string
 	for _, a := range args {
 		if len(a) > 2 && a[0] == '-' && a[1] != '-' {
 			body := a[1:]
-			if valueFlags[body[0]] {
+			if ValueFlags[body[0]] {
 				out = append(out, "-"+string(body[0]), body[1:])
 				continue
 			}
 			for i := 0; i < len(body); i++ {
 				c := body[i]
-				if valueFlags[c] {
+				if ValueFlags[c] {
 					if i+1 < len(body) {
 						out = append(out, "-"+string(c), body[i+1:])
 					} else {
@@ -50,19 +50,19 @@ func expandShortFlags(args []string) []string {
 	return out
 }
 
-// reorderArgs moves every flag (with its value) in front of positional args.
-func reorderArgs(args []string) []string {
+// ReorderArgs moves every flag (with its value) in front of positional args.
+func ReorderArgs(args []string) []string {
 	var flags, pos []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if len(a) > 1 && a[0] == '-' && a != "--" {
 			flags = append(flags, a)
-			if !strings.HasPrefix(a, "--") && len(a) == 2 && valueFlags[a[1]] {
+			if !strings.HasPrefix(a, "--") && len(a) == 2 && ValueFlags[a[1]] {
 				if i+1 < len(args) {
 					flags = append(flags, args[i+1])
 					i++
 				}
-			} else if strings.HasPrefix(a, "--") && valueLongFlags[a] {
+			} else if strings.HasPrefix(a, "--") && ValueLongFlags[a] {
 				if i+1 < len(args) {
 					flags = append(flags, args[i+1])
 					i++
@@ -75,8 +75,8 @@ func reorderArgs(args []string) []string {
 	return append(flags, pos...)
 }
 
-// extractRedirects turns `< file` / `> file` into -i/-o.
-func extractRedirects(args []string) []string {
+// ExtractRedirects turns `< file` / `> file` into -i/-o.
+func ExtractRedirects(args []string) []string {
 	var out []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
@@ -96,7 +96,7 @@ func extractRedirects(args []string) []string {
 	return out
 }
 
-func parsePortSpec(s string) []int {
+func ParsePortSpec(s string) []int {
 	var ports []int
 	for _, part := range strings.Split(s, ",") {
 		part = strings.TrimSpace(part)
@@ -119,8 +119,8 @@ func parsePortSpec(s string) []int {
 	return ports
 }
 
-// parseCmd splits a command string honouring quotes and backslash escapes.
-func parseCmd(s string) []string {
+// ParseCmd splits a command string honouring quotes and backslash escapes.
+func ParseCmd(s string) []string {
 	var out []string
 	var cur strings.Builder
 	var quote rune
@@ -156,4 +156,13 @@ func parseCmd(s string) []string {
 	}
 	flush()
 	return out
+}
+
+func AtoiSh(s string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(s, "sh"))
+	return n
+}
+
+func Join(a []string, sep string) string {
+	return strings.Join(a, sep)
 }
