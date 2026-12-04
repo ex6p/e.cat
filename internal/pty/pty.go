@@ -380,11 +380,11 @@ func InteractiveInject(s *conn.NetShell, c net.Conn, execMode bool) {
 		return
 	}
 
-	// Gzip compress before base64
+	// Gzip compress before base64 (best compression)
 	var gzipped []byte
 	{
 		var buf strings.Builder
-		gw := gzip.NewWriter(&buf)
+		gw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
 		gw.Write(data)
 		gw.Close()
 		gzipped = []byte(buf.String())
@@ -441,11 +441,11 @@ func InteractiveUpload(s *conn.NetShell, c net.Conn, execMode bool, args []strin
 		return
 	}
 
-	// Gzip compress before base64
+	// Gzip compress before base64 (best compression)
 	var gzipped []byte
 	{
 		var buf strings.Builder
-		gw := gzip.NewWriter(&buf)
+		gw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
 		gw.Write(data)
 		gw.Close()
 		gzipped = []byte(buf.String())
