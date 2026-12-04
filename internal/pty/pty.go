@@ -189,6 +189,8 @@ func InteractivePrompt(s *conn.NetShell, c net.Conn, execMode bool) {
 				}
 			}
 		}()
+	} else {
+		close(readDone)
 	}
 
 	fd := int(os.Stdin.Fd())
@@ -363,7 +365,7 @@ func PrintProgress(off, total int64, label string) {
 	if pct > 100 {
 		pct = 100
 	}
-	fmt.Printf("\r%s: %d%% (%s/%s)", label, pct, Human(off), Human(total))
+	fmt.Printf("\r%s: %d%% (%s/%s) ", label, pct, Human(off), Human(total))
 }
 
 func InteractiveInject(s *conn.NetShell, c net.Conn, execMode bool) {
@@ -415,10 +417,11 @@ func InteractiveInject(s *conn.NetShell, c net.Conn, execMode bool) {
 
 	// Show 100% immediately after upload, then wait for remote processing
 	PrintProgress(total, total, "inject")
+	fmt.Printf("\r%s: waiting for remote...", "inject")
 	if _, ok := WaitMarker(s, c, done, 300*time.Second, nil); ok {
-		fmt.Printf("\r\n%sinject: e.cat loaded into RAM at %s%s\r\n", log.CGreen, remote, log.CReset)
+		fmt.Printf("\r%sinject: e.cat loaded into RAM at %s%s\r\n", log.CGreen, remote, log.CReset)
 	} else {
-		fmt.Printf("\r\n%sinject: timed out waiting for remote%s\r\n", log.CYel, log.CReset)
+		fmt.Printf("\r%sinject: timed out waiting for remote%s\r\n", log.CYel, log.CReset)
 	}
 }
 
@@ -476,10 +479,11 @@ func InteractiveUpload(s *conn.NetShell, c net.Conn, execMode bool, args []strin
 
 	// Show 100% immediately after upload, then wait for remote processing
 	PrintProgress(total, total, "upload")
+	fmt.Printf("\r%s: waiting for remote (max 1 min, do not interrupt)...", "upload")
 	if _, ok := WaitMarker(s, c, done, 120*time.Second, nil); ok {
-		fmt.Printf("\r\n%supload: %s -> %s (%d bytes)%s\r\n", log.CGreen, filepath.Base(local), remote, len(data), log.CReset)
+		fmt.Printf("\r%supload: %s -> %s (%d bytes)%s\r\n", log.CGreen, filepath.Base(local), remote, len(data), log.CReset)
 	} else {
-		fmt.Printf("\r\n%supload: timed out waiting for remote%s\r\n", log.CYel, log.CReset)
+		fmt.Printf("\r%supload: timed out waiting for remote%s\r\n", log.CYel, log.CReset)
 	}
 }
 
