@@ -162,6 +162,27 @@ func InteractivePrompt(s *conn.NetShell, c net.Conn, execMode bool) {
 
 	fmt.Printf("\r\n%s── e.cat interactive  (Ctrl+] resumes session) ──%s\r\n", log.CCyan, log.CReset)
 	fmt.Printf("%scommands: !<cmd> | inject | upload <local> [remote] | download <remote> [local] | help | exit%s\r\n", log.CDim, log.CReset)
+
+	// Background reader to keep s.Buf updated while in interactive mode
+	readDone := make(chan struct{})
+	if s != nil {
+		go func() {
+			buf := make([]byte, 32*1024)
+			for {
+				n, err := c.Read(buf)
+				if n > 0 {
+					s.Mu.Lock()
+					s.Buf.Write(buf[:n])
+					s.Mu.Unlock()
+				}
+				if err != nil {
+					break
+				}
+			}
+			close(readDone)
+		}()
+	}
+
 	fd := int(os.Stdin.Fd())
 	for {
 		fmt.Printf("%se.cat>%s ", log.CCyan, log.CReset)
