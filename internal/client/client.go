@@ -112,6 +112,6 @@ func RunClient(network, host string, port int, timeout time.Duration, verbose bo
 			log.Errp("e.cat: -o: %v", ferr)
 		}
 	}
-	fmt.Printf("\r\n%sconnected; interactive Ctrl+_, detach Ctrl+]%s\r\n", log.CDim, log.CReset)
+	fmt.Printf("\r\n%sconnected; interactive Ctrl+O, detach Ctrl+]%s\r\n", log.CDim, log.CReset)
 	pty.AttachConn(conn, 0, false, of)
 }
