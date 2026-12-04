@@ -95,13 +95,20 @@ func ExtractTarGz(data []byte, dir string) error {
 }
 
 func FindRoot(dir string) string {
+	// Check if dir is already the repo root (has go.mod)
+	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+		return dir
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return dir
 	}
 	for _, e := range entries {
 		if e.IsDir() && strings.HasPrefix(e.Name(), "e.cat-") {
-			return filepath.Join(dir, e.Name())
+			sub := filepath.Join(dir, e.Name())
+			if _, err := os.Stat(filepath.Join(sub, "go.mod")); err == nil {
+				return sub
+			}
 		}
 	}
 	return dir
@@ -197,7 +204,7 @@ func RunUpdate() {
 	}
 
 	log.Info("building update")
-	cmd := exec.Command("go", "build", "-trimpath", "-ldflags", "-s -w -X main.commit="+sha, "-o", tmpName, ".")
+	cmd := exec.Command("go", "build", "-trimpath", "-ldflags", "-s -w -X main.commit="+sha, "-o", tmpName, "./cmd/e.cat")
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	out, err := cmd.CombinedOutput()
