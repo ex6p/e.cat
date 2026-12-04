@@ -32,6 +32,53 @@ PY
   fi
 }
 
+# Map current OS/arch to GitHub release asset naming
+release_arch() {
+  case "$(uname -m)" in
+    x86_64|amd64) echo "amd64" ;;
+    aarch64|arm64) echo "arm64" ;;
+    armv7l) echo "armv7l" ;;
+    armv6l) echo "armv6l" ;;
+    i386|i686) echo "386" ;;
+    ppc64le) echo "ppc64le" ;;
+    s390x) echo "s390x" ;;
+    *) echo "" ;;
+  esac
+}
+
+release_os() {
+  case "$(uname -s)" in
+    Linux) echo "linux" ;;
+    Darwin) echo "darwin" ;;
+    FreeBSD) echo "freebsd" ;;
+    OpenBSD) echo "openbsd" ;;
+    *) echo "" ;;
+  esac
+}
+
+# Try to download prebuilt binary from GitHub releases
+try_download_binary() {
+  local os arch asset url
+  os=$(release_os)
+  arch=$(release_arch)
+  [ -n "$os" ] && [ -n "$arch" ] || return 1
+
+  asset="e.cat_${os}_${arch}"
+  url="https://github.com/ex6p/e.cat/releases/latest/download/${asset}"
+
+  log "trying prebuilt binary: $asset"
+  tmp_bin=$(mktemp)
+  if download "$url" "$tmp_bin" 2>/dev/null; then
+    if [ -s "$tmp_bin" ] && file "$tmp_bin" | grep -q "executable"; then
+      chmod +x "$tmp_bin"
+      echo "$tmp_bin"
+      return 0
+    fi
+  fi
+  rm -f "$tmp_bin"
+  return 1
+}
+
 detect_pm() {
   if have apt-get; then echo apt
   elif have dnf; then echo dnf
@@ -152,51 +199,62 @@ install_go_user() {
   log "Go installed to $HOME/.local/go"
 }
 
-script_dir=$(cd "$(dirname "$0")" && pwd)
-work=$script_dir
-tmp=""
+build_from_source() {
+  local work script_dir tmp
+  script_dir=$(cd "$(dirname "$0")" && pwd)
+  work=$script_dir
+  tmp=""
 
-cleanup() {
-  if [ -n "$tmp" ] && [ -d "$tmp" ]; then rm -rf "$tmp"; fi
+  if [ ! -f "$script_dir/go.mod" ] || [ ! -f "$script_dir/Makefile" ]; then
+    log "source not found next to installer, downloading GitHub repository"
+    tmp=$(mktemp -d)
+    download "https://github.com/ex6p/e.cat/archive/refs/heads/main.tar.gz" "$tmp/src.tar.gz"
+    tar -C "$tmp" -xzf "$tmp/src.tar.gz"
+    work=$(find "$tmp" -maxdepth 1 -type d -name 'e.cat-*' | head -n1)
+    [ -n "$work" ] || work=$tmp
+  fi
+
+  cd "$work"
+
+  if ! go_ok; then
+    warn "Go 1.21+ not found"
+    if ! install_go_pkg "$pm"; then
+      warn "package install failed, using official Go archive"
+      install_go_user
+    fi
+  fi
+
+  go_ok || die "Go 1.21+ is still unavailable"
+  log "using $(go version)"
+
+  export CGO_ENABLED=0
+  if have make; then
+    make clean >/dev/null 2>&1 || true
+    make
+  else
+    go build -trimpath -ldflags="-s -w" -o e.cat .
+  fi
+
+  echo "$work/e.cat"
 }
-trap cleanup EXIT
 
+# Main install flow
 os=$(uname -s)
 arch=$(uname -m)
 pm=$(detect_pm)
 log "system: $os/$arch"
 log "package manager: $pm"
 
-if [ ! -f "$script_dir/go.mod" ] || [ ! -f "$script_dir/Makefile" ]; then
-  log "source not found next to installer, downloading GitHub repository"
-  tmp=$(mktemp -d)
-  download "https://github.com/ex6p/e.cat/archive/refs/heads/main.tar.gz" "$tmp/src.tar.gz"
-  tar -C "$tmp" -xzf "$tmp/src.tar.gz"
-  work=$(find "$tmp" -maxdepth 1 -type d -name 'e.cat-*' | head -n1)
-  [ -n "$work" ] || work=$tmp
-fi
-
-cd "$work"
-
-if ! go_ok; then
-  warn "Go 1.21+ not found"
-  if ! install_go_pkg "$pm"; then
-    warn "package install failed, using official Go archive"
-    install_go_user
-  fi
-fi
-
-go_ok || die "Go 1.21+ is still unavailable"
-log "using $(go version)"
-
-export CGO_ENABLED=0
-if have make; then
-  make clean >/dev/null 2>&1 || true
-  make
+# Try prebuilt binary first
+binary_path=""
+if binary_path=$(try_download_binary); then
+  log "using prebuilt binary"
 else
-  go build -trimpath -ldflags="-s -w" -o e.cat .
+  warn "no prebuilt binary for $os/$arch, building from source"
+  binary_path=$(build_from_source)
 fi
 
+# Install binary
 if [ "$(id -u)" -eq 0 ] || [ -w /usr/local/bin ]; then
   dest=/usr/local/bin
 else
@@ -205,9 +263,9 @@ else
 fi
 
 if have install; then
-  install -Dm755 e.cat "$dest/e.cat"
+  install -Dm755 "$binary_path" "$dest/e.cat"
 else
-  cp e.cat "$dest/e.cat"
+  cp "$binary_path" "$dest/e.cat"
   chmod 755 "$dest/e.cat"
 fi
 
