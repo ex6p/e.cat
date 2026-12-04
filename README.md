@@ -19,7 +19,7 @@
   <a href="#interactive-mode"><img src="https://img.shields.io/badge/Interactive-File%20transfer-9a7fd1?style=for-the-badge" alt="Interactive"></a>
 </p>
 
-**PTY by default · Multi-accept listener · Encryption · HTTP masking · File transfer**
+**PTY by default · Multi-accept listener · Encryption · HTTP masking · File transfer · TLS/SSL · Proxy support**
 
 </div>
 
@@ -44,16 +44,18 @@ https://github.com/user-attachments/assets/bdcb088c-ddc0-4c5c-924d-75199fcdf1d5
 11. [Interactive mode](#interactive-mode)
 12. [Encryption](#encryption)
 13. [Web masking](#web-masking)
-14. [Port scan](#port-scan)
-15. [Forwarder](#forwarder)
-16. [Chat relay](#chat-relay)
-17. [Exec](#exec)
-18. [Exit codes](#exit-codes)
-19. [Recipes](#recipes)
-20. [Update](#update)
-21. [Security](#security)
-22. [License](#license)
-23. [Demo](#demo)
+14. [TLS/SSL](#tls-ssl)
+15. [Proxy support](#proxy-support)
+16. [Port scan](#port-scan)
+17. [Forwarder](#forwarder)
+18. [Chat relay](#chat-relay)
+19. [Exec](#exec)
+20. [Exit codes](#exit-codes)
+21. [Recipes](#recipes)
+22. [Update](#update)
+23. [Security](#security)
+24. [License](#license)
+25. [Demo](#demo)
 
 ---
 
@@ -82,7 +84,10 @@ e.cat --broker -l -p <port>         # chat relay
 - **Flags before or after** positionals.
 - **UDP, Unix socket, IPv4, IPv6.**
 - **Encryption** (`-X`) and **HTTP masking** (`--web`).
+- **TLS/SSL** (`--ssl`) with certs, CA, SNI, cipher selection, ALPN.
+- **Proxy support** — HTTP, SOCKS4, SOCKS5 with auth.
 - **File transfer** (`upload` / `download`) with progress.
+- **Inject** — loads e.cat into remote RAM (`/dev/shm`).
 - **JSON scan output**, open-only mode, proper exit codes.
 - **No telemetry, no config file, no daemon.**
 
@@ -96,8 +101,10 @@ e.cat --broker -l -p <port>         # chat relay
 | **Multi-accept** | Port stays open, multiple clients can connect. |
 | **Encryption** | `-X <password>` — AES-256-GCM, per-record authenticated. |
 | **Web masking** | `--web` — wraps the stream in HTTP-looking requests. |
-| **File transfer** | Interactive `upload` / `download` with live progress. |
-| **Inject** | Loads e.cat into remote RAM (`/dev/shm`) via base64. |
+| **TLS/SSL** | `--ssl` with `--ssl-cert`, `--ssl-key`, `--ssl-ca`, `--ssl-verify`, `--ssl-servername`, `--ssl-ciphers`, `--ssl-alpn`. |
+| **Proxy support** | `--proxy` with `--proxy-type` (http, socks4, socks5) and `--proxy-auth`. |
+| **File transfer** | Interactive `upload` / `download` with live progress. Works through encryption and web masking. |
+| **Inject** | Loads e.cat into remote RAM (`/dev/shm`) via base64 with progress bar. |
 | **UDP / Unix** | `-u` and `-U` modes. |
 | **Port scan** | `-z` with ranges, lists, JSON and rate limits. |
 | **Forwarder** | `-L` TCP port forwarding. |
@@ -126,6 +133,8 @@ e.cat --version
 
 Or grab a prebuilt binary from the [latest release](https://github.com/ex6p/e.cat/releases) for linux (amd64, arm64, armv7, 386, riscv64, loong64) and macOS (amd64, arm64).
 
+The installer tries to download a prebuilt binary first; if none matches your platform, it falls back to building from source (requires Go 1.21+).
+
 ---
 
 ## Install
@@ -136,7 +145,7 @@ Or grab a prebuilt binary from the [latest release](https://github.com/ex6p/e.ca
 ./install.sh
 ```
 
-The script detects OS and CPU architecture, checks Go 1.21+, installs Go when needed, builds the binary and installs it into `/usr/local/bin` or `~/.local/bin`.
+The script detects OS and CPU architecture, checks Go 1.21+, installs Go when needed, builds the binary and installs it into `/usr/local/bin` or `~/.local/bin`. It adds Go to PATH in `.bashrc`, `.zshrc`, `.config/fish/config.fish`, and `.profile`.
 
 ### Manual
 
@@ -190,6 +199,10 @@ e.cat -L 8080:127.0.0.1:80 -l -p 8080
 e.cat --broker -lvnp 4444           chat relay
 e.cat -X pass -lvnp 4444            encrypted listener
 e.cat --web -X pass -lvnp 4444      encrypted + HTTP-masked
+e.cat --ssl --ssl-cert c.pem --ssl-key k.pem -lvnp 4444  TLS listener
+e.cat --ssl --ssl-verify=false 127.0.0.1 4444  TLS client (no verify)
+e.cat --proxy 127.0.0.1:8080 --proxy-type http example.com 443  HTTP proxy
+e.cat --proxy 127.0.0.1:1080 --proxy-type socks5 --proxy-auth user:pass example.com 443  SOCKS5 proxy
 ```
 
 Short clusters work: `-lvnp4444`, `-zv host 80`. Flags can appear before or after positionals.
@@ -223,6 +236,17 @@ Short clusters work: `-lvnp4444`, `-zv host 80`. Flags can appear before or afte
 | `--encrypt <password>` | Alias for `-X`. |
 | `--web` | Mask traffic as HTTP requests. |
 | `--http` | Alias for `--web`. |
+| `--ssl` | Enable TLS/SSL. |
+| `--ssl-cert <file>` | SSL certificate file (PEM). |
+| `--ssl-key <file>` | SSL private key file (PEM). |
+| `--ssl-ca <file>` | SSL CA certificate file (PEM). |
+| `--ssl-verify` | Verify peer certificate (client, default true). |
+| `--ssl-servername <name>` | SNI server name (client). |
+| `--ssl-ciphers <list>` | Cipher suite list (comma-separated). |
+| `--ssl-alpn <protos>` | ALPN protocols (comma-separated). |
+| `--proxy <host:port>` | Proxy address. |
+| `--proxy-type <type>` | Proxy type: http, socks4, socks5 (default: http). |
+| `--proxy-auth <user:pass>` | Proxy authentication. |
 | `--broker` | Chat relay between clients. |
 | `--chat` | Alias for `--broker`. |
 | `--tty` | Auto-stabilize incoming shell. |
@@ -306,8 +330,9 @@ While attached to a session, press `Ctrl+]` to open the e.cat interactive termin
 
 - `upload <local> [remote]` — send a local file to the remote side (default remote path `/tmp/<name>`).
 - `download <remote> [local]` — fetch a remote file to your local machine (default local name = remote basename).
+- `inject` — send the local e.cat binary to the remote side, assembled in RAM at `/dev/shm/.e.cat`.
 
-Both show a live progress indicator (percent for `upload`, bytes received for `download`). Transfers run over the existing session using base64 with start/end markers, so they also work through `-X` encryption and `--web` masking.
+All three show a live progress indicator (percent for `upload`/`inject`, bytes received for `download`). Transfers run over the existing session using base64 with start/end markers, so they also work through `-X` encryption and `--web` masking. The protocol uses heredoc (`cat > file.b64 << 'ECAT_EOF'`) for shell portability — works in bash, fish, zsh, sh, dash, etc.
 
 ```text
 e.cat> help
@@ -317,7 +342,7 @@ e.cat> upload file.bin /tmp/file.bin
 e.cat> download /etc/passwd ./passwd
 ```
 
-`inject` sends the local e.cat binary to the remote side as base64 and assembles it in RAM under `/dev/shm` (tmpfs, no disk write), so e.cat is available on both ends for `upload`/`download`.
+`inject` sends the local e.cat binary to the remote side as base64 and assembles it in RAM under `/dev/shm` (tmpfs, no disk write), so e.cat is available on both ends for `upload`/`download`. Empty files transfer correctly (progress shows 0%).
 
 ---
 
@@ -342,6 +367,71 @@ e.cat --web -X hunter2 127.0.0.1 4444
 ```
 
 `-X` and `--web` apply to TCP and Unix sockets. They are ignored over UDP.
+
+---
+
+## TLS/SSL
+
+`--ssl` enables TLS/SSL encryption using Go's standard library `crypto/tls`. Supports mutual TLS, custom cipher suites, ALPN, SNI, and certificate verification control.
+
+### Listener (server)
+
+```sh
+# With cert/key files
+e.cat -l --ssl --ssl-cert cert.pem --ssl-key key.pem -p 4444
+
+# With client cert verification (mTLS)
+e.cat -l --ssl --ssl-cert cert.pem --ssl-key key.pem --ssl-ca ca.pem -p 4444
+```
+
+### Client
+
+```sh
+# Verify server cert (default)
+e.cat --ssl 127.0.0.1 4444
+
+# Skip verification (self-signed certs)
+e.cat --ssl --ssl-verify=false 127.0.0.1 4444
+
+# Custom CA
+e.cat --ssl --ssl-ca ca.pem 127.0.0.1 4444
+
+# SNI
+e.cat --ssl --ssl-servername example.com 127.0.0.1 4444
+
+# Client cert (mTLS)
+e.cat --ssl --ssl-cert client.pem --ssl-key client.key 127.0.0.1 4444
+
+# Custom ciphers and ALPN
+e.cat --ssl --ssl-ciphers TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256 --ssl-alpn h2,http/1.1 127.0.0.1 4444
+```
+
+TLS works with `-X` encryption and `--web` masking (order on wire: web(crypt(tls(conn)))).
+
+---
+
+## Proxy support
+
+e.cat supports HTTP CONNECT, SOCKS4, and SOCKS5 proxies with optional authentication.
+
+```sh
+# HTTP proxy
+e.cat --proxy 127.0.0.1:8080 --proxy-type http example.com 443
+
+# HTTP proxy with auth
+e.cat --proxy 127.0.0.1:8080 --proxy-type http --proxy-auth user:pass example.com 443
+
+# SOCKS4
+e.cat --proxy 127.0.0.1:1080 --proxy-type socks4 example.com 443
+
+# SOCKS5
+e.cat --proxy 127.0.0.1:1080 --proxy-type socks5 example.com 443
+
+# SOCKS5 with auth
+e.cat --proxy 127.0.0.1:1080 --proxy-type socks5 --proxy-auth user:pass example.com 443
+```
+
+Proxy works with TLS (`--ssl`) and encryption (`-X`). UDP and Unix sockets are not supported through proxy.
 
 ---
 
@@ -423,6 +513,10 @@ Scripts can rely on non-zero exit codes.
 | 12 | Chat relay | `e.cat --broker -lvnp 4444` |
 | 13 | Encrypted shell | `e.cat -X pass -lvnp 4444` |
 | 14 | Masked + encrypted | `e.cat --web -X pass -lvnp 4444` |
+| 15 | TLS shell | `e.cat --ssl --ssl-cert c.pem --ssl-key k.pem -lvnp 4444` |
+| 16 | TLS client (no verify) | `e.cat --ssl --ssl-verify=false 127.0.0.1 4444` |
+| 17 | Via HTTP proxy | `e.cat --proxy 127.0.0.1:8080 --proxy-type http example.com 443` |
+| 18 | Via SOCKS5 | `e.cat --proxy 127.0.0.1:1080 --proxy-type socks5 example.com 443` |
 
 ---
 
@@ -445,6 +539,7 @@ e.cat is a power tool. It can expose shells and transfer files. Use it only on n
 - Use firewall rules.
 - Do not expose e.cat to the public internet without authentication.
 - Scan only authorized targets.
+- Use TLS (`--ssl`) or encryption (`-X`) for sensitive traffic.
 
 ---
 
@@ -453,5 +548,3 @@ e.cat is a power tool. It can expose shells and transfer files. Use it only on n
 MIT — see [LICENSE](LICENSE).
 
 ---
-
-
