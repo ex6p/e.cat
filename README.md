@@ -12,14 +12,7 @@
   <a href="https://github.com/ex6p/e.cat/actions"><img src="https://img.shields.io/github/actions/workflow/status/ex6p/e.cat/release.yml?style=for-the-badge&label=build" alt="Build"></a>
 </p>
 
-<p>
-  <a href="#quick-start"><img src="https://img.shields.io/badge/Quick%20start-Install-2f9e44?style=for-the-badge" alt="Quick start"></a>
-  <a href="#usage"><img src="https://img.shields.io/badge/Usage-Examples-00ADD8?style=for-the-badge" alt="Usage"></a>
-  <a href="#features"><img src="https://img.shields.io/badge/Features-Overview-a7c080?style=for-the-badge" alt="Features"></a>
-  <a href="#interactive-mode"><img src="https://img.shields.io/badge/Interactive-File%20transfer-9a7fd1?style=for-the-badge" alt="Interactive"></a>
-</p>
-
-**PTY by default · Multi-accept listener · Encryption · HTTP masking · File transfer · TLS/SSL · Proxy support**
+**PTY by default · Multi-accept listener · Encryption · HTTP masking · TLS/SSL · Proxy support**
 
 </div>
 
@@ -41,21 +34,20 @@ https://github.com/user-attachments/assets/bdcb088c-ddc0-4c5c-924d-75199fcdf1d5
 8. [Options](#options)
 9. [Modes](#modes)
 10. [PTY](#pty)
-11. [Interactive mode](#interactive-mode)
-12. [Encryption](#encryption)
-13. [Web masking](#web-masking)
-14. [TLS/SSL](#tls-ssl)
-15. [Proxy support](#proxy-support)
-16. [Port scan](#port-scan)
-17. [Forwarder](#forwarder)
-18. [Chat relay](#chat-relay)
-19. [Exec](#exec)
-20. [Exit codes](#exit-codes)
-21. [Recipes](#recipes)
-22. [Update](#update)
-23. [Security](#security)
-24. [License](#license)
-25. [Demo](#demo)
+11. [Encryption](#encryption)
+12. [Web masking](#web-masking)
+13. [TLS/SSL](#tls-ssl)
+14. [Proxy support](#proxy-support)
+15. [Port scan](#port-scan)
+16. [Forwarder](#forwarder)
+17. [Chat relay](#chat-relay)
+18. [Exec](#exec)
+19. [Exit codes](#exit-codes)
+20. [Recipes](#recipes)
+21. [Update](#update)
+22. [Security](#security)
+23. [License](#license)
+24. [Demo](#demo)
 
 ---
 
@@ -86,8 +78,6 @@ e.cat --broker -l -p <port>         # chat relay
 - **Encryption** (`-X`) and **HTTP masking** (`--web`).
 - **TLS/SSL** (`--ssl`) with certs, CA, SNI, cipher selection, ALPN.
 - **Proxy support** — HTTP, SOCKS4, SOCKS5 with auth.
-- **File transfer** (`upload` / `download`) with progress.
-- **Inject** — loads e.cat into remote RAM (`/dev/shm`).
 - **JSON scan output**, open-only mode, proper exit codes.
 - **No telemetry, no config file, no daemon.**
 
@@ -103,8 +93,6 @@ e.cat --broker -l -p <port>         # chat relay
 | **Web masking** | `--web` — wraps the stream in HTTP-looking requests. |
 | **TLS/SSL** | `--ssl` with `--ssl-cert`, `--ssl-key`, `--ssl-ca`, `--ssl-verify`, `--ssl-servername`, `--ssl-ciphers`, `--ssl-alpn`. |
 | **Proxy support** | `--proxy` with `--proxy-type` (http, socks4, socks5) and `--proxy-auth`. |
-| **File transfer** | Interactive `upload` / `download` with live progress. Works through encryption and web masking. |
-| **Inject** | Loads e.cat into remote RAM (`/dev/shm`) via base64 with progress bar. |
 | **UDP / Unix** | `-u` and `-U` modes. |
 | **Port scan** | `-z` with ranges, lists, JSON and rate limits. |
 | **Forwarder** | `-L` TCP port forwarding. |
@@ -321,28 +309,6 @@ script -> python3 -> python -> ruby -> perl -> expect -> shell
 ```
 
 If no PTY helper exists, e.cat still starts the selected shell without a PTY.
-
----
-
-## Interactive mode
-
-While attached to a session, press `Ctrl+O` to open the e.cat interactive terminal. It provides `inject`, `upload` and `download`, plus `help` and `exit`. Press `exit` or `Enter` on an empty line to return to the session. Press `Ctrl+]` to detach on the client side; the remote session keeps running.
-
-- `upload <local> [remote]` — send a local file to the remote side (default remote path `/tmp/<name>`).
-- `download <remote> [local]` — fetch a remote file to your local machine (default local name = remote basename).
-- `inject` — send the local e.cat binary to the remote side, assembled in RAM at `/dev/shm/.e.cat`.
-
-All three show a live progress indicator (percent for `upload`/`inject`, bytes received for `download`). Transfers run over the existing session using base64 with start/end markers, so they also work through `-X` encryption and `--web` masking. The protocol uses heredoc (`cat > file.b64 << 'ECAT_EOF'`) for shell portability — works in bash, fish, zsh, sh, dash, etc.
-
-```text
-e.cat> help
-commands: inject | upload <local> [remote] | download <remote> [local] | exit
-e.cat> inject
-e.cat> upload file.bin /tmp/file.bin
-e.cat> download /etc/passwd ./passwd
-```
-
-`inject` sends the local e.cat binary to the remote side as base64 and assembles it in RAM under `/dev/shm` (tmpfs, no disk write), so e.cat is available on both ends for `upload`/`download`. Empty files transfer correctly (progress shows 0%).
 
 ---
 
