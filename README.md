@@ -113,7 +113,7 @@ e.cat --broker -l -p <port>         # chat relay
 ## Quick start
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ex6p/e.cat/main/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/ex6p/e.cat/scripts/install.sh -o install.sh
 chmod +x install.sh
 ./install.sh
 e.cat --version
