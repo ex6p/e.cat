@@ -22,7 +22,7 @@ import (
 	"ecat/internal/update"
 )
 
-const Version = "0.1.35"
+const Version = "0.1.36"
 
 func main() {
 	machineOut := false

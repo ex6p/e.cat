@@ -48,6 +48,7 @@ https://github.com/user-attachments/assets/bdcb088c-ddc0-4c5c-924d-75199fcdf1d5
 22. [Security](#security)
 23. [License](#license)
 24. [Demo](#demo)
+25. [Installer](#installer)
 
 ---
 
@@ -113,7 +114,7 @@ e.cat --broker -l -p <port>         # chat relay
 ## Quick start
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ex6p/e.cat/scripts/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/ex6p/e.cat/main/install.sh -o install.sh
 chmod +x install.sh
 ./install.sh
 e.cat --version
@@ -121,7 +122,7 @@ e.cat --version
 
 Or grab a prebuilt binary from the [latest release](https://github.com/ex6p/e.cat/releases) for linux (amd64, arm64, armv7, 386, riscv64, loong64) and macOS (amd64, arm64).
 
-The installer tries to download a prebuilt binary first; if none matches your platform, it falls back to building from source (requires Go 1.21+).
+The installer is [`install.sh`](install.sh) at the root of the repository. It tries to download a prebuilt binary first; if none matches your platform, it falls back to building from source (requires Go 1.21+). Use `--dir DIR` to choose the install directory and `--build` to compile from source instead of downloading a prebuilt binary.
 
 ---
 
@@ -133,7 +134,7 @@ The installer tries to download a prebuilt binary first; if none matches your pl
 ./install.sh
 ```
 
-The script detects OS and CPU architecture, checks Go 1.21+, installs Go when needed, builds the binary and installs it into `/usr/local/bin` or `~/.local/bin`. It adds Go to PATH in `.bashrc`, `.zshrc`, `.config/fish/config.fish`, and `.profile`.
+The script detects OS and CPU architecture, checks Go 1.21+, installs Go when needed, builds the binary and installs it into `/usr/local/bin` or `~/.local/bin` (or into the directory passed to `--dir`). Use `--build` to force a source build and `--help` for all options. It adds Go to PATH in `.bashrc`, `.zshrc`, `.config/fish/config.fish`, and `.profile`.
 
 ### Manual
 
@@ -514,3 +515,15 @@ e.cat is a power tool. It can expose shells and transfer files. Use it only on n
 MIT — see [LICENSE](LICENSE).
 
 ---
+
+## Installer
+
+The installer is [`install.sh`](install.sh) in the root of the repository.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ex6p/e.cat/main/install.sh -o install.sh
+chmod +x install.sh
+./install.sh
+```
+
+Options: `--dir DIR` to set the install directory, `--build` to build from source, and `--help` for usage.
