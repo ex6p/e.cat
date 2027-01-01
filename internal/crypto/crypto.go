@@ -66,6 +66,14 @@ func (c *CryptConn) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+func (c *CryptConn) CloseWrite() error {
+	if cw, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return nil
+}
+func (c *CryptConn) NetConn() net.Conn { return c.Conn }
+
 func (c *CryptConn) Read(p []byte) (int, error) {
 	for len(c.Rbuf) == 0 {
 		var hdr [4]byte
@@ -118,6 +126,14 @@ func (w *WebConn) Write(p []byte) (int, error) {
 	}
 	return len(p), nil
 }
+
+func (w *WebConn) CloseWrite() error {
+	if cw, ok := w.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return nil
+}
+func (w *WebConn) NetConn() net.Conn { return w.Conn }
 
 func (w *WebConn) Read(p []byte) (int, error) {
 	w.Rmu.Lock()
@@ -472,7 +488,12 @@ func DialSOCKS5Proxy(network, address string, proxyURL *url.URL, timeout time.Du
 	case 0x04:
 		addrLen = 16
 	case 0x03:
-		addrLen = int(resp[4]) + 1
+		var lb [1]byte
+		if _, err := io.ReadFull(conn, lb[:]); err != nil {
+			conn.Close()
+			return nil, err
+		}
+		addrLen = int(lb[0])
 	}
 	if addrLen > 0 {
 		skip := make([]byte, addrLen+2)

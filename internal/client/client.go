@@ -12,10 +12,18 @@ import (
 	"ecat/internal/crypto"
 	"ecat/internal/exec"
 	"ecat/internal/log"
+	"ecat/internal/metrics"
+	"ecat/internal/nc"
 	"ecat/internal/pty"
 )
 
 func RunClient(network, host string, port int, timeout time.Duration, verbose bool, iFile, oFile, eCmd, cCmd, src, password string, web bool, useSSL bool, tlsCfg crypto.TLSConfig, proxyCfg crypto.ProxyConfig) {
+	if nc.NoDNS && network != "unix" && net.ParseIP(host) == nil && nc.ResolveMap[host] == "" {
+		log.Warn("e.cat: -n requires an IP address (got %q)", host)
+		log.SetExit(2)
+		return
+	}
+	host = nc.ResolveHost(host)
 	addr := host
 	if network != "unix" {
 		addr = net.JoinHostPort(host, strconv.Itoa(port))
@@ -44,6 +52,11 @@ func RunClient(network, host string, port int, timeout time.Duration, verbose bo
 		log.Errp("e.cat: connect %s: %v", addr, err)
 		return
 	}
+	nc.ApplyTCP(conn)
+	metrics.IncConn()
+	defer metrics.DecConn()
+	nc.Audit("connect", addr, conn.LocalAddr().String())
+	defer nc.Audit("disconnect", addr, conn.LocalAddr().String())
 
 	// Apply TLS if requested
 	if useSSL && network != "unix" {
@@ -83,6 +96,8 @@ func RunClient(network, host string, port int, timeout time.Duration, verbose bo
 			log.Info("e.cat: transport wrapped (crypt=%v web=%v)", password != "", web)
 		}
 	}
+	conn = nc.Wrap(conn)
+	defer conn.Close()
 
 	if eCmd != "" || cCmd != "" {
 		exec.RunExec(conn, eCmd, cCmd, true, "")
@@ -94,9 +109,7 @@ func RunClient(network, host string, port int, timeout time.Duration, verbose bo
 			go func() {
 				io.Copy(conn, f)
 				f.Close()
-				if tc, ok := conn.(*net.TCPConn); ok {
-					tc.CloseWrite()
-				}
+				nc.CloseWriteHelper(conn)
 			}()
 		} else {
 			log.Errp("e.cat: -i: %v", ferr)

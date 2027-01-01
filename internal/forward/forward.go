@@ -7,6 +7,8 @@ import (
 	"sync"
 
 	"ecat/internal/log"
+	"ecat/internal/metrics"
+	"ecat/internal/nc"
 )
 
 func StartForward(port int, target string, verbose bool) {
@@ -29,12 +31,27 @@ func StartForward(port int, target string, verbose bool) {
 			if err != nil {
 				return
 			}
+			if !nc.Allowed(in.RemoteAddr()) {
+				metrics.IncRejected()
+				nc.Audit("rejected", in.RemoteAddr().String(), in.LocalAddr().String())
+				in.Close()
+				continue
+			}
 			go func(in net.Conn) {
-				out, err := net.Dial("tcp", target)
+				nc.ApplyTCP(in)
+				metrics.IncConn()
+				defer metrics.DecConn()
+				nc.Audit("connect", in.RemoteAddr().String(), in.LocalAddr().String())
+				defer nc.Audit("disconnect", in.RemoteAddr().String(), in.LocalAddr().String())
+				out, err := net.Dial("tcp", nc.ResolveHostTarget(target))
 				if err != nil {
 					in.Close()
 					return
 				}
+				defer out.Close()
+				nc.ApplyTCP(out)
+				in = nc.WrapForward(in)
+				out = nc.WrapForward(out)
 				var wg sync.WaitGroup
 				wg.Add(2)
 				go func() { io.Copy(out, in); wg.Done() }()

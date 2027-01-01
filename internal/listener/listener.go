@@ -12,6 +12,8 @@ import (
 	"ecat/internal/crypto"
 	"ecat/internal/exec"
 	"ecat/internal/log"
+	"ecat/internal/metrics"
+	"ecat/internal/nc"
 	"ecat/internal/pty"
 	"ecat/internal/term"
 )
@@ -79,6 +81,16 @@ func TcpAcceptLoop(ln net.Listener, eCmd, cCmd string, tty, ptyFlg bool, shellPa
 		if err != nil {
 			return
 		}
+		if !nc.Allowed(conn.RemoteAddr()) {
+			metrics.IncRejected()
+			log.Warn("e.cat: rejected %s (ACL)", conn.RemoteAddr())
+			nc.Audit("rejected", conn.RemoteAddr().String(), conn.LocalAddr().String())
+			conn.Close()
+			continue
+		}
+		nc.ApplyTCP(conn)
+		metrics.IncConn()
+		nc.Audit("connect", conn.RemoteAddr().String(), conn.LocalAddr().String())
 		if tlsConn, ok := conn.(*tls.Conn); ok {
 			state := tlsConn.ConnectionState()
 			log.Info("e.cat: TLS client connected, cipher: %s", tls.CipherSuiteName(state.CipherSuite))
@@ -92,6 +104,7 @@ func TcpAcceptLoop(ln net.Listener, eCmd, cCmd string, tty, ptyFlg bool, shellPa
 			}
 			conn = wc
 		}
+		conn = nc.Wrap(conn)
 		execMode := eCmd != "" || cCmd != ""
 		fmt.Printf("\r\n%sconnected; detach Ctrl+]%s\r\n", log.CDim, log.CReset)
 		if execMode {
@@ -108,6 +121,8 @@ func TcpAcceptLoop(ln net.Listener, eCmd, cCmd string, tty, ptyFlg bool, shellPa
 		if of != nil {
 			of.Close()
 		}
+		nc.Audit("disconnect", conn.RemoteAddr().String(), conn.LocalAddr().String())
+		metrics.DecConn()
 		conn.Close()
 		if quit {
 			return
@@ -122,8 +137,14 @@ func UdpAcceptLoop(pc net.PacketConn, eCmd, cCmd string, tty, ptyFlg bool, shell
 		if err != nil {
 			return
 		}
+		if !nc.Allowed(raddr) {
+			metrics.IncRejected()
+			nc.Audit("rejected", raddr.String(), pc.LocalAddr().String())
+			continue
+		}
+		nc.Audit("connect", raddr.String(), pc.LocalAddr().String())
 		uc := &UdpConn{PacketConn: pc, Raddr: raddr}
-		s := conn.AddShell(uc, 1, false, tty, false, iFile, oFile)
+		s := conn.AddShell(nc.Wrap(uc), 1, false, tty, false, iFile, oFile)
 		s.Buf.Write(buf[:n])
 	}
 }

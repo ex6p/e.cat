@@ -12,6 +12,10 @@ var ValueLongFlags = map[string]bool{
 	"--ssl-cert": true, "--ssl-key": true, "--ssl-ca": true, "--ssl-servername": true,
 	"--ssl-ciphers": true, "--ssl-alpn": true,
 	"--proxy": true, "--proxy-type": true, "--proxy-auth": true,
+	"--rate-limit": true, "--allow": true, "--deny": true, "--log-connections": true,
+	"--resolve": true, "--keepidle": true, "--metrics": true, "--record": true,
+	"--replay": true, "--replay-speed": true, "--config": true, "--completion": true,
+	"--socks5-auth": true, "--stats-interval": true,
 }
 
 func Duration(sec int) time.Duration {

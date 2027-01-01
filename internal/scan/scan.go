@@ -11,6 +11,7 @@ import (
 
 	"ecat/internal/args"
 	"ecat/internal/log"
+	"ecat/internal/nc"
 )
 
 var CommonPorts = map[int]string{
@@ -28,13 +29,13 @@ type ScanResult struct {
 	Service string `json:"service,omitempty"`
 }
 
-func ScanPorts(pos []string, timeout time.Duration, verbose, jsonOut, openOnly bool, minRate, maxRate int) {
+func ScanPorts(pos []string, timeout time.Duration, verbose, jsonOut, openOnly bool, minRate, maxRate int, udp bool) {
 	if len(pos) < 2 {
 		log.Warn("usage: e.cat -z <host> <port|range|list>")
 		log.SetExit(2)
 		return
 	}
-	host := pos[0]
+	host := nc.ResolveHost(pos[0])
 	ports := args.ParsePortSpec(pos[1])
 	if len(ports) == 0 {
 		log.Warn("e.cat: no ports parsed from %q", pos[1])
@@ -73,23 +74,30 @@ func ScanPorts(pos []string, timeout time.Duration, verbose, jsonOut, openOnly b
 				<-limiter.C
 			}
 			addr := net.JoinHostPort(host, strconv.Itoa(p))
-			c, err := net.DialTimeout("tcp", addr, timeout)
-			if err == nil {
+			proto, state := "tcp", ""
+			if udp {
+				proto, state = "udp", probeUDP(addr, timeout)
+			} else if c, err := net.DialTimeout("tcp", addr, timeout); err == nil {
 				c.Close()
+				state = "open"
+			} else {
+				state = "closed"
+			}
+			if state == "open" || state == "open|filtered" {
 				svc := CommonPorts[p]
 				mu.Lock()
 				open++
-				results = append(results, ScanResult{Port: p, State: "open", Service: svc})
+				results = append(results, ScanResult{Port: p, State: state, Service: svc})
 				mu.Unlock()
 				if !jsonOut {
 					if svc != "" {
-						fmt.Printf("  %s/tcp open  %s\n", addr, svc)
+						fmt.Printf("  %s/%s %s  %s\n", addr, proto, state, svc)
 					} else {
-						fmt.Printf("  %s/tcp open\n", addr)
+						fmt.Printf("  %s/%s %s\n", addr, proto, state)
 					}
 				}
 			} else if verbose && !jsonOut {
-				fmt.Printf("  %s/tcp closed\n", addr)
+				fmt.Printf("  %s/%s %s\n", addr, proto, state)
 			}
 		}(p)
 	}
@@ -105,4 +113,27 @@ func ScanPorts(pos []string, timeout time.Duration, verbose, jsonOut, openOnly b
 	if open == 0 {
 		log.SetExit(1)
 	}
+}
+
+// probeUDP: connected UDP socket; reply -> open, timeout -> open|filtered,
+// ECONNREFUSED on read (Linux) -> closed.
+func probeUDP(addr string, timeout time.Duration) string {
+	c, err := net.DialTimeout("udp", addr, timeout)
+	if err != nil {
+		return "closed"
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(timeout))
+	if _, err := c.Write([]byte{0}); err != nil {
+		return "closed"
+	}
+	buf := make([]byte, 1024)
+	n, err := c.Read(buf)
+	if n > 0 {
+		return "open"
+	}
+	if ne, ok := err.(net.Error); ok && ne.Timeout() {
+		return "open|filtered"
+	}
+	return "closed"
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ecat/internal/log"
+	"ecat/internal/nc"
 	"ecat/internal/term"
 )
 
@@ -103,9 +104,7 @@ func AddShell(conn net.Conn, listenID int, execMode bool, tty, broker bool, iFil
 			go func() {
 				io.Copy(conn, f)
 				f.Close()
-				if tc, ok := conn.(*net.TCPConn); ok {
-					tc.CloseWrite()
-				}
+				nc.CloseWriteHelper(conn)
 			}()
 		} else {
 			log.Errp("e.cat: -i: %v", ferr)
