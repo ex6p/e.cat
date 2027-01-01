@@ -24,6 +24,8 @@ import (
 
 const Version = "0.1.37"
 
+var commit = "unknown"
+
 func main() {
 	machineOut := false
 	for _, a := range os.Args[1:] {
@@ -36,6 +38,7 @@ func main() {
 		logo.PrintLogo(Version)
 	}
 	log.Version = Version
+	update.Commit = commit
 	rawArgs := args.ExtractRedirects(os.Args[1:])
 	expanded := args.ReorderArgs(args.ExpandShortFlags(rawArgs))
 

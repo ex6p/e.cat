@@ -1,5 +1,5 @@
 BINARY := e.cat
-COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null)
+COMMIT := $(shell git rev-parse HEAD 2>/dev/null)
 
 .PHONY: all build clean install logo
 

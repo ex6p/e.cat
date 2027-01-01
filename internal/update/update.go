@@ -27,7 +27,12 @@ func HttpClient() *http.Client {
 }
 
 func Fetch(url string) ([]byte, error) {
-	resp, err := HttpClient().Get(url)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "e-cat")
+	resp, err := HttpClient().Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -55,6 +60,16 @@ func FetchWithRetry(url string, maxRetries int) ([]byte, error) {
 }
 
 func LatestCommit() (string, error) {
+	if _, err := exec.LookPath("git"); err == nil {
+		out, err := exec.Command("git", "ls-remote", "https://github.com/ex6p/e.cat", "refs/heads/main").Output()
+		if err == nil {
+			fields := strings.Fields(string(out))
+			if len(fields) == 2 && len(fields[0]) == 40 {
+				return fields[0], nil
+			}
+		}
+	}
+
 	data, err := Fetch("https://api.github.com/repos/ex6p/e.cat/commits/main")
 	if err != nil {
 		return "", err
