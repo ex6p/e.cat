@@ -1,3 +1,4 @@
+<img width="412" height="142" alt="ascii-art-text" src="https://github.com/user-attachments/assets/fdd9dab2-7b5d-473c-bcad-1ee468a07ed9" />
 <div align="center">
 
 # e.cat - evil concatenate
